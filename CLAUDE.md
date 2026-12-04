@@ -168,6 +168,12 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 - Vorschau-Bögen werden als HTML im Scratchpad gebaut (Formen-Parameter wie gW, gL, thW, headW, legLen, Farben).
 - Dem Nutzer bei Design-Fragen lieber Beispiele zur Auswahl zeigen und Tipps geben.
 
+## Hinlege-Modus (Nutzerentscheidung 2026-12-04)
+- Das Spiel bleibt standardmäßig REINES ZUSCHAUEN. Nur wenn man will: Knopf „HINLEGEN“ oder Taste H schaltet den
+  Hinlege-Modus ein (`src/hinlegen.js`). Leiste unten: Pflanzen (Blatt/Blume/Gras), Käfer, Heuschrecke, Körner,
+  Stein (nur in festen Boden), Spinne, Wegnehmen. Klick = hinlegen, Ziehen = verschieben, Esc/H = aus.
+  Die Dinge nutzen die vorhandenen Abläufe (colony.sources, colony.prey, colony.food, ROCK-Zellen, enemies).
+
 ## Ausbau-Ziel (Nutzerwunsch)
 - OPEN WORLD mit MEHREREN KOLONIEN verschiedener Arten gleichzeitig (Feuerameisen, Honigameisen, Bullet …).
   Nutzer zeichnet Ameisen (Seite UND oben) und Pflanzen selbst in Claude Design als PNG-Einzelbilder.

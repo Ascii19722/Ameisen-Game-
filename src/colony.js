@@ -201,7 +201,7 @@ function addPrey() {
 // Stellen am Kammerboden (Luft mit festem Boden darunter)
 function floorSpots(room) {
   const out = [];
-  const half = (room.royal ? PLAN.royalRoom : PLAN.room)[0] / 2;
+  const half = room.halb || (room.royal ? PLAN.royalRoom : PLAN.room)[0] / 2;   // Kammern sind verschieden breit (kammerForm)
   for (let x = Math.round(room.cx - half); x <= room.cx + half; x++) {
     if (x < 1 || x >= W - 1) continue;
     for (let y = room.floor; y >= room.floor - 3; y--) {

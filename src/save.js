@@ -62,7 +62,7 @@ function saveGame() {
       v: 2, W, H,
       world: {
         cells: packRuns(world.cells), tex: packRuns(world.tex),
-        surface: Array.from(world.surface), layers: world.layers.map(l => Array.from(l)), time: world.time,
+        surface: Array.from(world.surface), layers: world.layers.map(l => Array.from(l)), time: world.time, seed: world.seed,
       },
       kolonien: liste,
       sky: { time: sky.time, day: sky.day },
@@ -124,6 +124,9 @@ function loadGame() {
   world.surface.set(w.surface);
   w.layers.forEach((l, k) => { world.layers[k] = Int16Array.from(l); });
   for (let i = 0; i < N; i++) world.grain[i] = Math.random();
+  world.seed = w.seed || randInt(1, 1e9);   // ältere Spielstände ohne seed: neue Farbflecken
+  makeFleck();
+  world.traffic.fill(0);
   world.time = w.time || 0;
   world.huegel.fill(0);
   kolonien.length = 0;

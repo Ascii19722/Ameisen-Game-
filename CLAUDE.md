@@ -28,6 +28,7 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 - `src/save.js` – Speichern im Browser (localStorage), „Neue Welt“
 - `src/kolonien.js` – mehrere Kolonien: Liste `kolonien`, kolonieWechseln, fuerJedeKolonie, neueWelt
 - `src/main.js` – Start, Spielschleife, Tasten, HUD
+- `src/leben.js` – Bodentiere nur zum Anschauen (Regenwürmer, Engerlinge) + Staub beim Graben; in Welt-Auflösung in die Szene gemalt
 - `src/sound.js` – Sound (Web-Audio, keine Dateien): liest nur den Spielzustand. Wind + Klangteppich, Vögel (Tag),
   Grillen (Nacht), Krabbeln/Graben/Kampf der Ameisen im Bild (lauter beim Reinzoomen, links/rechts). Knopf 🔊 +
   Schieber oben rechts, Taste M = stumm; Einstellung in localStorage (`ameisen-sim-sound`).
@@ -166,6 +167,13 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
   der Wand), damit sie Nischen nicht umrunden müssen.
 - KAMMERN (Nutzerwunsch, Vorbild-Bild): alle GLEICH GROSS, liegendes Oval 32×16 Pixel (PLAN.room), Königskammer
   46×22 (PLAN.royalRoom); Boden leicht abgeflacht, Rand leicht unregelmäßig. Form in roomBlobs() (world.js), auch im Editor.
+  UPDATE 2026-12-04 (Nutzerwunsch „Tunnelsystem ausgeklügelter“): Kammern jetzt etwas VERSCHIEDEN (kammerForm in world.js):
+  ±15 %, oben größer, tief unten kleiner, oft 1–2 seitliche Lappen (Pfannkuchen-Kammern wie in echten Nestern).
+  Königskammer unverändert. Im Bau-Editor bleibt die Grundform. Gänge: Breite schwankt weich, Schächte breiter,
+  Seitengänge schmaler, Abzweige erst breiter, ab und zu kleine Nischen. Boden: Farbflecken (world.fleck aus world.seed),
+  Streifen, verzahnte Schichtgrenzen, Wurzeln/Lehmlinsen/Kiesnester/Schneckenhäuser (world.tex 4–9), Steinsorten
+  (world.tex bei ROCK = Sorte 0–4). Laufspur (world.traffic). Ameisen: Fühler-Kontakt bei Begegnungen, Schnupper-Pausen,
+  Tempo schwankt.
 - Gänge etwas breiter (Radius ca. 2,2 statt 1,6). Eier liegen einzeln mit Abstand am Kammerboden.
 - Larven bewegen sich: echte Larven können nicht laufen, sie winden/krümmen sich, heben den Kopf
   (betteln um Futter) und rutschen dabei ein Stück. So animieren.

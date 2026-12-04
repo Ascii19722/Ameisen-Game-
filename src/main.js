@@ -102,6 +102,7 @@ function step(dt) {
     updateEnemies(dt);
   });
   updateSky(dt);
+  if (typeof lebenSchritt === 'function') lebenSchritt(dt);   // Bodentiere (leben.js)
 }
 
 function roundRect(x, y, w, h, r) {

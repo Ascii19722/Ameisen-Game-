@@ -33,7 +33,12 @@ const world = {
   surface: new Int16Array(W),
   layers: [new Int16Array(W), new Int16Array(W), new Int16Array(W)],
   grain: new Float32Array(N),
-  tex: new Uint8Array(N),        // 0 normal, 1 heller Sprenkel, 2 dunkler Punkt, 3 Kiesel
+  tex: new Uint8Array(N),        // Boden: 0 normal, 1 heller Sprenkel, 2 dunkler Punkt, 3 Kiesel, 4 Wurzel, 5 dicke Wurzel,
+                                 // 6 Wurmgang, 7 Schneckenhaus, 8 Lehmlinse, 9 Holzkohle-Krümel · Stein: Steinsorte 0–4
+  fleck: new Float32Array(N),    // großes, weiches Muster (feuchte/trockene Flecken), -1 … 1, aus world.seed
+  traffic: new Uint16Array(N),   // so oft sind Ameisen über diese Zelle gelaufen (Laufspur)
+  spur: [],                      // Zellen, deren Laufspur dunkler/heller geworden ist (neu färben)
+  seed: 1,
   tips: [],                      // Grabstellen: hier wird gerade gegraben
   chambers: [],                  // fertige Kammern {cx, cy, floor, id, royal}
   pts: [],                       // Punkte auf Gang-Mittellinien (für Abzweige)
@@ -131,12 +136,17 @@ function generateWorld(nester) {
     world.surface[x] = SURFACE_Y;
     for (let y = SURFACE_Y; y < H; y++) c[y * W + x] = SAND;
   }
-  world.layers[0] = wavyLine(SURFACE_Y + ground * 0.05, 2);
+  world.seed = randInt(1, 1e9);
+  world.traffic.fill(0);
+  world.layers[0] = wavyLine(SURFACE_Y + ground * 0.09, 3);
   world.layers[1] = wavyLine(SURFACE_Y + ground * 0.33, 4);
   world.layers[2] = wavyLine(SURFACE_Y + ground * 0.66, 4);
 
   for (let i = 0; i < N; i++) world.grain[i] = Math.random();
+  makeFleck();
   makeTexture();
+  makeLenses();
+  makeRoots(nester || []);
   world.entranceX = nester ? nester[0] : randInt(Math.floor(W * 0.4), Math.floor(W * 0.6));
   world.entrances = [world.entranceX];   // weitere Eingänge kommen mit der Zeit dazu
   makeRocks(nester || [world.entranceX]);
@@ -149,6 +159,30 @@ function generateWorld(nester) {
 function foundNest() {
   carve(world.entranceX, SURFACE_Y + 1, TUNNEL_R);
   world.tips.push(newTip(world.entranceX, SURFACE_Y + 2, Math.PI / 2 + rand(-0.25, 0.25), rand(PLAN.queenDepth[0], PLAN.queenDepth[1]) / 0.8, 'queen'));
+}
+
+// ---------- Weiches Rauschen (für Farbflecken im Boden) ----------
+function hash2(x, y, s) {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 982451653) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function valueNoise(x, y, sc, s) {
+  const fx = x / sc, fy = y / sc, ix = Math.floor(fx), iy = Math.floor(fy);
+  let tx = fx - ix, ty = fy - iy;
+  tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+  const a = hash2(ix, iy, s), b = hash2(ix + 1, iy, s), c = hash2(ix, iy + 1, s), d = hash2(ix + 1, iy + 1, s);
+  return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+}
+// Flecken: groß (feuchte und trockene Stellen) + mittel + klein, breiter als hoch (Erde liegt in Schichten)
+function makeFleck() {
+  const s = world.seed | 0, f = world.fleck;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      f[y * W + x] = (valueNoise(x, y * 1.8, 60, s) * 0.55 + valueNoise(x, y * 1.6, 18, s + 7) * 0.3 +
+        valueNoise(x, y, 6, s + 13) * 0.15) * 2 - 1;
+    }
+  }
 }
 
 function makeTexture() {
@@ -164,15 +198,106 @@ function makeTexture() {
   }
 }
 
-// Große Steine (fest, wenige wie im Vorbild) und Kiesel (nur Muster)
-function makeRock(cx, cy, rx, ry, pebble) {
-  for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) {
-    for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
-      if (x < 0 || x >= W || y <= SURFACE_Y + 4 || y >= H) continue;
+// Muster in ein Oval malen (nur in gewachsenem Boden, nicht auf Steine)
+function texBlob(cx, cy, rx, ry, t, dicht = 1) {
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+    for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+      if (x < 0 || x >= W || y <= SURFACE_Y + 1 || y >= H) continue;
       const dx = (x - cx) / rx, dy = (y - cy) / ry;
-      if (dx * dx + dy * dy > 1 + rand(-0.15, 0.1)) continue;
-      if (pebble) world.tex[idx(x, y)] = 3;
-      else world.cells[idx(x, y)] = ROCK;
+      if (dx * dx + dy * dy > 1 + rand(-0.2, 0.1) || Math.random() > dicht) continue;
+      const i = idx(x, y);
+      if (world.cells[i] === SAND) world.tex[i] = t;
+    }
+  }
+}
+
+// Linsen und Einschlüsse: Lehmlinsen im Sand, Kiesnester tief unten, Holzkohle im Humus, ab und zu ein altes Schneckenhaus
+function makeLenses() {
+  const k = W / 480;
+  for (let n = 0; n < Math.round(10 * k); n++) {   // Lehmlinsen: flach und lang
+    const x = rand(0, W), y = rand(world.layers[0][0] + 8, world.layers[1][0] - 4);
+    texBlob(x, y, rand(10, 28), rand(2, 4), 8, 0.75);
+  }
+  for (let n = 0; n < Math.round(8 * k); n++) {    // Kiesnester: viele kleine Kiesel beieinander
+    const cx = rand(0, W), cy = rand(world.layers[1][0] + 6, H - 8);
+    for (let m = 0; m < randInt(6, 14); m++) makeRock(cx + rand(-12, 12), cy + rand(-4, 4), rand(0.8, 1.8), rand(0.7, 1.3), true);
+  }
+  for (let x = 0; x < W; x++) {                    // Holzkohle- und Humuskrümel oben
+    for (let y = SURFACE_Y + 1; y < world.layers[0][x]; y++) if (Math.random() < 0.025) world.tex[idx(x, y)] = 9;
+  }
+  for (let n = 0; n < Math.round(7 * k); n++) {    // Schneckenhäuschen (3×3), meist tiefer
+    const x = randInt(4, W - 5), y = randInt(SURFACE_Y + 25, H - 6);
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1]]) {
+      const i = idx(x + dx, y + dy);
+      if (world.cells[i] === SAND) world.tex[i] = 7;
+    }
+  }
+}
+
+// Wurzeln: dichtes, feines Graswurzel-Geflecht direkt unter der Oberfläche und ein paar große Baumwurzeln,
+// die sich verzweigen und nach unten dünner werden. Nur Muster – die Ameisen graben einfach hindurch.
+function makeRoots(eingaenge) {
+  const put = (x, y, t) => {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || x >= W || y <= SURFACE_Y || y >= H) return;
+    const i = idx(x, y);
+    if (world.cells[i] !== SAND) return;
+    if (t === 4 && world.tex[i] === 5) return;
+    world.tex[i] = t;
+  };
+  // Graswurzeln
+  for (let x = 1; x < W - 1; x++) {
+    if (Math.random() > 0.3) continue;
+    let px = x, py = SURFACE_Y + 1, dir = Math.PI / 2 + rand(-0.5, 0.5);
+    const len = rand(3, 16);
+    for (let l = 0; l < len; l++) {
+      put(px, py, 4);
+      dir += rand(-0.45, 0.45) + angleTo(dir, Math.PI / 2) * 0.15;
+      px += Math.cos(dir); py += Math.sin(dir);
+      if (Math.random() < 0.06) { const b = dir + rand(0.6, 1.1) * (Math.random() < 0.5 ? -1 : 1); put(px + Math.cos(b), py + Math.sin(b), 4); put(px + Math.cos(b) * 2, py + Math.sin(b) * 2, 4); }
+    }
+  }
+  // Baumwurzeln (verzweigt). Am Nesteingang keine, damit der Eingang frei aussieht.
+  const ast = (x, y, dir, dick, len, tiefe) => {
+    for (let l = 0; l < len && dick > 0.35; l++) {
+      const r = dick / 2;
+      for (let oy = -Math.ceil(r); oy <= Math.ceil(r); oy++) {
+        for (let ox = -Math.ceil(r); ox <= Math.ceil(r); ox++) {
+          const d = Math.hypot(ox, oy);
+          if (d <= r + 0.3) put(x + ox, y + oy, d < r - 0.6 ? 5 : 4);
+        }
+      }
+      dir += rand(-0.22, 0.22) + angleTo(dir, Math.PI / 2) * 0.03;
+      if (Math.sin(dir) < 0.05) dir += 0.15 * Math.sign(Math.cos(dir) || 1);
+      x += Math.cos(dir); y += Math.sin(dir);
+      dick -= 0.012 + Math.random() * 0.012;
+      if (tiefe < 4 && Math.random() < 0.035) ast(x, y, dir + rand(0.5, 1.0) * (Math.random() < 0.5 ? -1 : 1), dick * rand(0.5, 0.75), len * 0.6, tiefe + 1);
+      // feine Härchen
+      if (Math.random() < 0.06) { const b = dir + rand(0.8, 1.6) * (Math.random() < 0.5 ? -1 : 1); for (let h = 1; h <= randInt(2, 5); h++) put(x + Math.cos(b) * (r + h), y + Math.sin(b) * (r + h), 4); }
+    }
+  };
+  for (let n = 0; n < Math.round(3 * W / 480); n++) {
+    const x = rand(10, W - 10);
+    if (eingaenge.some(ex => Math.abs(x - ex) < 30)) continue;
+    const dick = rand(2.6, 4.2);
+    ast(x, SURFACE_Y + 1, Math.PI / 2 + rand(-0.5, 0.5), dick, rand(60, 130), 0);
+    if (Math.random() < 0.7) ast(x + rand(-2, 2), SURFACE_Y + 2, Math.PI / 2 + (Math.random() < 0.5 ? -1 : 1) * rand(0.7, 1.1), dick * 0.7, rand(40, 80), 1);
+  }
+}
+
+// Große Steine (fest, wenige wie im Vorbild) und Kiesel (nur Muster)
+// Steine sind nicht oval, sondern kantig-rund (Rand mit ein paar Beulen und Ecken) und haben verschiedene Sorten.
+function makeRock(cx, cy, rx, ry, pebble, sorte = randInt(0, 3)) {
+  const p1 = rand(0, 6.28), p2 = rand(0, 6.28), e1 = rand(0.08, 0.2), e2 = rand(0.04, 0.12);
+  for (let y = Math.floor(cy - ry * 1.3 - 1); y <= Math.ceil(cy + ry * 1.3 + 1); y++) {
+    for (let x = Math.floor(cx - rx * 1.3 - 1); x <= Math.ceil(cx + rx * 1.3 + 1); x++) {
+      if (x < 0 || x >= W || y <= SURFACE_Y + 4 || y >= H) continue;
+      const dx = (x - cx) / rx, dy = (y - cy) / ry, a = Math.atan2(dy, dx);
+      const rr = pebble ? 1 : 1 + e1 * Math.sin(3 * a + p1) + e2 * Math.sin(5 * a + p2);
+      if (dx * dx + dy * dy > rr * rr + rand(-0.12, 0.06)) continue;
+      const i = idx(x, y);
+      if (pebble) { if (world.cells[i] === SAND) world.tex[i] = 3; }
+      else { world.cells[i] = ROCK; world.tex[i] = sorte; }
     }
   }
 }
@@ -201,7 +326,7 @@ function makePlates() {
       const yb = world.layers[l][x];
       for (let t = 0; t < thick; t++) {
         const y = yb - 1 + t;
-        if (y > SURFACE_Y + 6 && y < H - 2) world.cells[idx(x, y)] = ROCK;
+        if (y > SURFACE_Y + 6 && y < H - 2) { world.cells[idx(x, y)] = ROCK; world.tex[idx(x, y)] = 4; }
       }
     }
   }
@@ -224,6 +349,15 @@ function carve(cx, cy, r, floorY = Infinity) {
   }
   if (n) { world.dug += n; markDirty(x0 - 1, y0 - 1, x1 + 1, y1 + 1); }
   return n;
+}
+
+// Gangbreite: schwankt weich entlang des Gangs (gegraben hat Macken). Schächte nach unten sind etwas breiter,
+// Seitengänge etwas schmaler, am Abzweig ist der Gang erst breiter (Kreuzung, hier treffen sich viele Ameisen).
+function gangBreite(tip) {
+  const art = tip.kind === 'queen' || tip.kind === 'deep' ? 1.08 : tip.kind === 'branch' ? 0.92 : 1;
+  const welle = 1 + Math.sin(tip.len * 0.11 + tip.phase * 3) * 0.1 + Math.sin(tip.len * 0.037 + tip.phase) * 0.08;
+  const abzweig = tip.kind !== 'queen' && tip.kind !== 'stub' && tip.len < 4 ? 1.35 - tip.len * 0.08 : 1;
+  return TUNNEL_R * art * welle * abzweig * rand(0.94, 1.06);
 }
 
 function newTip(x, y, dir, max, kind) {
@@ -328,7 +462,7 @@ function planStep(tip) {
       else { endTip(tip, false); return false; }
     }
   }
-  tip.goal = [nx, ny, TUNNEL_R * rand(0.9, 1.1)];
+  tip.goal = [nx, ny, gangBreite(tip)];
   return true;
 }
 
@@ -350,6 +484,12 @@ function digStep(tip, ax, ay, budget) {
     tip.goal = null;
     tip.len++;
     if (tip.len % 3 === 0 && tip.kind !== 'stub') world.pts.push([tip.x, tip.y, tip.dir]);
+    // Ab und zu eine kleine Nische seitlich im Gang (Rastplatz, Ausweichstelle) – wird gleich mit ausgebissen
+    if ((tip.kind === 'branch' || tip.kind === 'deep' || tip.kind === 'queen') && tip.len > 10 && Math.random() < 0.035) {
+      const sd = Math.random() < 0.5 ? -1 : 1, a = tip.dir + sd * Math.PI / 2, r = rand(2.2, 3.2);
+      const qx = tip.x + Math.cos(a) * (TUNNEL_R + r * 0.55), qy = tip.y + Math.sin(a) * (TUNNEL_R + r * 0.55);
+      bite(qx, Math.min(qy, tip.y + 2), r, Math.max(tip.y + 2, qy), qx, qy, 40);
+    }
     // Ausgang erreicht die Oberfläche: neuer Eingang
     if (tip.kind === 'exit' && tip.y <= world.surface[Math.round(tip.x)] + 1) {
       world.entrances.push(Math.round(tip.x));
@@ -380,18 +520,19 @@ function endTip(tip, reached) {
     world.tips[world.tips.length - 1].forQueen = true;
     return;
   }
-  if (wantRoom && (tip.kind === 'queen' || chamberSpace(cx, cy, tip.x, tip.y))) {
-    startRoom(cx, cy, tip.kind === 'queen', tip.x, tip.y);
+  const form = kammerForm(cy, tip.kind === 'queen');
+  if (wantRoom && (tip.kind === 'queen' || chamberSpace(cx, cy, tip.x, tip.y, kammerHalb(form)))) {
+    startRoom(cx, cy, tip.kind === 'queen', tip.x, tip.y, form);
   }
 }
 
-function chamberSpace(cx, cy, ax, ay) {
+function chamberSpace(cx, cy, ax, ay, halb = PLAN.room[0] / 2) {
   for (const c of world.chambers) if (Math.hypot((c.cx - cx) * 0.8, (c.cy - cy) * 1.3) < PLAN.chamberGap) return false;
   for (const t of world.tips) if (t.kind === 'room' && Math.hypot((t.cx - cx) * 0.8, (t.cy - cy) * 1.3) < PLAN.chamberGap) return false;
   let n = 0;
-  const [rw, rh] = PLAN.room;
+  const rh = PLAN.room[1];
   for (let y = Math.floor(cy - rh); y <= cy + 3; y++) {
-    for (let x = Math.floor(cx - rw / 2); x <= cx + rw / 2; x++) {
+    for (let x = Math.floor(cx - halb); x <= cx + halb; x++) {
       if (x < world.xMin || y < SURFACE_Y + 4 || x >= world.xMax || y >= H - 2) return false;
       // der eigene Zugangsgang (hinter dem Eingang der Kammer) zählt nicht
       const d = Math.hypot(x - ax, y - ay), behind = (x - ax) * (cx - ax) + (y - ay) * (cy - ay) < 0;
@@ -404,27 +545,49 @@ function chamberSpace(cx, cy, ax, ay) {
 
 // Grab-Bewegungen für eine Kammer: liegendes Oval mit fester Größe, Boden leicht abgeflacht,
 // Rand durch zufällige kleine Abweichungen unregelmäßig (gegraben hat Macken).
-function roomBlobs(cx, floor, royal) {
-  const [w, h] = royal ? PLAN.royalRoom : PLAN.room;
-  const a = w / 2 - 2, b = h / 2 - 2, my = floor - h / 2 + 2;   // Mitte etwas tiefer → Boden wird vom floor abgeschnitten
-  const blobs = [];
+// Kammerform wie in echten Nestern: flach wie ein Pfannkuchen mit ebenem Boden, oft mit Ausbuchtungen
+// (Lappen) zur Seite. Oben im Nest sind Kammern größer, tief unten kleiner. Die Königskammer bleibt wie sie ist.
+function kammerForm(cy, royal) {
+  if (royal) return { w: PLAN.royalRoom[0], h: PLAN.royalRoom[1], lappen: [] };
+  const tiefe = Math.max(0, Math.min(1, (cy - SURFACE_Y) / (H - SURFACE_Y)));
+  const k = rand(0.85, 1.15) * (1.15 - tiefe * 0.3);
+  const w = Math.round(PLAN.room[0] * k), h = Math.round(PLAN.room[1] * k * rand(0.85, 1.05));
+  const lappen = [];
+  const n = Math.random() < 0.55 ? (Math.random() < 0.35 ? 2 : 1) : 0;
+  let seite = Math.random() < 0.5 ? -1 : 1;
+  for (let i = 0; i < n; i++, seite = -seite) {
+    const lw = w * rand(0.35, 0.5), lh = h * rand(0.6, 0.85);
+    lappen.push({ dx: seite * (w / 2 + lw * 0.2), dy: rand(-2, 1), w: lw, h: lh });
+  }
+  return { w, h, lappen };
+}
+// Wie weit reicht die Kammer zu jeder Seite (Mitte bis Rand)?
+const kammerHalb = f => f.w / 2 + Math.max(0, ...f.lappen.map(l => Math.abs(l.dx) + l.w / 2 - f.w / 2));
+
+function ovalBlobs(blobs, cx, my, w, h) {
+  const a = w / 2 - 2, b = h / 2 - 2;
   for (let gy = -b; gy <= b + 0.01; gy += 2.2) {
     for (let gx = -a; gx <= a + 0.01; gx += 2.2) {
       if ((gx / a) ** 2 + (gy / b) ** 2 > 1.05) continue;
       blobs.push([cx + gx + rand(-0.6, 0.6), my + gy + rand(-0.6, 0.6), rand(1.9, 2.6)]);
     }
   }
+}
+function roomBlobs(cx, floor, royal, form = kammerForm(floor, royal)) {
+  const blobs = [];
+  ovalBlobs(blobs, cx, floor - form.h / 2 + 2, form.w, form.h);   // Mitte etwas tiefer → Boden wird vom floor abgeschnitten
+  for (const l of form.lappen) ovalBlobs(blobs, cx + l.dx, floor - l.h / 2 + 2 + l.dy, l.w, l.h);
   return blobs;
 }
 
 // Eine Kammer entsteht aus vielen kleinen Grab-Bewegungen; der Boden wird flachgetreten
 // Die Grab-Bewegungen starten am Gang (ex, ey) und arbeiten sich von dort in die Kammer hinein.
-function startRoom(cx, cy, royal, ex, ey) {
+function startRoom(cx, cy, royal, ex, ey, form = kammerForm(cy, royal)) {
   const floor = Math.round(cy + 1);
-  const blobs = roomBlobs(cx, floor, royal);
+  const blobs = roomBlobs(cx, floor, royal, form);
   blobs.sort((a, b) => Math.hypot(a[0] - ex, a[1] - ey) - Math.hypot(b[0] - ex, b[1] - ey));
   const tip = newTip(cx, cy, 0, blobs.length, 'room');
-  Object.assign(tip, { cx, cy, floor, blobs, royal, ex, ey });
+  Object.assign(tip, { cx, cy, floor, blobs, royal, ex, ey, halb: Math.round(kammerHalb(form)) });
   world.tips.push(tip);
 }
 
@@ -446,7 +609,7 @@ function digRoomStep(tip, ax, ay, budget) {
 
 function finishRoom(tip) {
   removeTip(tip);
-  const ch = { cx: tip.cx, cy: tip.cy, floor: tip.floor, id: world.chambers.length, royal: tip.royal };
+  const ch = { cx: tip.cx, cy: tip.cy, floor: tip.floor, id: world.chambers.length, royal: tip.royal, halb: tip.halb };
   world.chambers.push(ch);
   if (tip.royal) world.royal = ch;
   if (tip.forQueen && world.royal && ch.cy > world.royal.cy + 15) moveRoyal(ch);

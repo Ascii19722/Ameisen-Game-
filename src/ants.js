@@ -103,6 +103,9 @@ function createAnt(x, y, caste, art = 'waldameise') {
     load: null,             // trägt Futter oder Brut
     job: null,              // Aufgabe für die Kolonie (siehe colony.js)
     walk: Math.random() * 8,
+    ph: Math.random() * 6.28,   // eigener Takt (Tempo schwankt, jede Ameise anders)
+    pause: 0,               // kurz stehen bleiben (Fühler-Kontakt, schnuppern), der Weg bleibt erhalten
+    meetCool: rand(0, 5),
     hp: ANT_HP[caste], maxHp: ANT_HP[caste],
     foe: null, dead: false,
   };
@@ -345,6 +348,7 @@ function finishTimer(a) {
       let n = 0;
       // Ein Maul voll Sand abbeißen (nur an der offenen Wand, in Reichweite der Ameise)
       if (tip && world.tips.includes(tip)) n = digStep(tip, a.x, a.y, 12);
+      if (n > 0 && typeof staubWolke === 'function') staubWolke(a.x + Math.sign(a.mx) * 1.5, a.y + Math.sign(a.my) * 1.5, n);
       a.tip = null;
       a.sand = n;
       if (n > 0) startCarry(a); else decide(a);
@@ -419,6 +423,8 @@ function updateAnt(a, dt) {
   if (antCombat(a, dt)) return;
   if (a.state === 'escort') { escortStep(a, dt); return; }
   if (a.state === 'haul') return;   // trägt mit anderen eine Beute (Bewegung in colony.js)
+  if (a.meetCool > 0) a.meetCool -= dt;
+  if (a.pause > 0) { a.pause -= dt; return; }   // steht kurz still (Fühler-Kontakt, schnuppern)
 
   if (a.timer > 0) {
     a.timer -= dt;
@@ -434,7 +440,10 @@ function updateAnt(a, dt) {
 
 // Ein Stück den Weg entlanglaufen. Liefert 'blocked' (Weg verschüttet), 'arrived' oder 'moving'.
 function moveAlong(a, dt) {
-  let step = a.speed * dt;
+  // Ab und zu kurz stehen bleiben und schnuppern
+  if (a.caste !== 'queen' && !a.foe && Math.random() < dt * 0.05) { a.pause = rand(0.2, 0.7); return 'moving'; }
+  // Tempo schwankt weich (losflitzen, langsamer werden) – wie echte Ameisen, nicht wie Roboter
+  let step = a.speed * dt * (0.8 + 0.34 * (0.5 + 0.5 * Math.sin(world.time * 2.1 + (a.ph || 0))));
   while (step > 0 && a.pi < a.path.length) {
     const next = a.path[a.pi];
     if (world.cells[next] !== AIR) return 'blocked';
@@ -444,6 +453,7 @@ function moveAlong(a, dt) {
     if (step >= need) {
       a.x = next % W;
       a.y = (next / W) | 0;
+      laufSpur(next);
       a.t = 0;
       a.pi++;
       step -= need;
@@ -457,6 +467,45 @@ function moveAlong(a, dt) {
   return a.pi >= a.path.length ? 'arrived' : 'moving';
 }
 
+// Laufspur: Viel benutzte Wege werden festgetreten (siehe render.js). Nur beim Überschreiten einer Stufe neu zeichnen.
+function laufSpur(i) {
+  const t = world.traffic[i];
+  if (t >= 65535) return;
+  world.traffic[i] = t + 1;
+  if (t + 1 === 41 || t + 1 === 201 || t + 1 === 801) {
+    world.spur.push(i);   // nur diese eine Zelle neu färben (siehe redrawTerrain)
+    world.dirty = true;
+  }
+}
+
+// Begegnungen: Treffen sich zwei Ameisen im Gang, bleiben sie kurz stehen und betasten sich mit den Fühlern
+// (wer Futter trägt, teilt etwas ab → etwas länger). Grobes Raster statt alle mit allen: kostet fast nichts.
+const MEET = 3, MEET_W = Math.ceil(W / MEET);
+const meetSlot = new Int32Array(MEET_W * Math.ceil(H / MEET));
+const meetMark = new Uint32Array(MEET_W * Math.ceil(H / MEET));
+let meetStamp = 0;
+const kannTreffen = a => a.caste !== 'queen' && !a.dead && !a.foe && a.path && a.pause <= 0 && a.meetCool <= 0 &&
+  a.state !== 'haul' && a.state !== 'escort' && a.state !== 'toEscort';
+function begegnungen() {
+  meetStamp++;
+  for (let k = 0; k < ants.length; k++) {
+    const a = ants[k];
+    if (!kannTreffen(a)) continue;
+    const c = ((a.y / MEET) | 0) * MEET_W + ((a.x / MEET) | 0);
+    if (meetMark[c] !== meetStamp) { meetMark[c] = meetStamp; meetSlot[c] = k; continue; }
+    const b = ants[meetSlot[c]];
+    if (!kannTreffen(b) || a.mx * b.mx + a.my * b.my > 0 || Math.random() < 0.4) { a.meetCool = rand(1, 3); continue; }
+    const teilen = (a.load && a.load.kind !== 'crumb') || (b.load && b.load.kind !== 'crumb');
+    const dauer = teilen ? rand(0.9, 1.5) : rand(0.35, 0.8);
+    a.pause = b.pause = dauer;
+    a.meetCool = rand(5, 10); b.meetCool = rand(5, 10);
+    // einander anschauen
+    a.mx = b.x - a.x || -b.mx; a.my = b.y - a.y || -b.my;
+    b.mx = -a.mx; b.my = -a.my;
+    meetMark[c] = 0;
+  }
+}
+
 function updateAnts(dt) {
   // Einmal pro Schritt zählen statt bei jeder Entscheidung: Königin und Ameisen je Grabstelle
   colony.queen = null;
@@ -465,6 +514,7 @@ function updateAnts(dt) {
     if (a.caste === 'queen') colony.queen = a;
     if (a.tip) a.tip.ants++;
   }
+  begegnungen();
   for (const a of ants) if (!a.dead) updateAnt(a, dt);
   // Gestorbene Ameisen aus der Liste nehmen
   if (ants.some(a => a.dead)) {

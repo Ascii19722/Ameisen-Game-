@@ -27,24 +27,38 @@ const rgba = (r, g, b) =>
   (255 << 24) | (Math.max(0, Math.min(255, b | 0)) << 16) |
   (Math.max(0, Math.min(255, g | 0)) << 8) | Math.max(0, Math.min(255, r | 0));
 
-// Bodenschichten wie im Vorbild: [Grundfarbe, heller Sprenkel]
+// Bodenschichten: [Grundfarbe, heller Sprenkel, dunkler Ton]. Dazu kommen pro Zelle: weiche Farbflecken
+// (world.fleck), feine Streifen in der Schicht, es wird nach unten dunkler, und die Grenzen zwischen den
+// Schichten sind verzahnt statt schnurgerade.
 const LAYER_COLORS = [
-  [[186, 156, 122], [212, 186, 152]],   // Humus
-  [[224, 198, 154], [238, 218, 180]],   // Sand
-  [[206, 142, 106], [228, 172, 138]],   // Lehm
-  [[178, 166, 140], [198, 188, 164]],   // grauer Untergrund
+  [[112, 82, 58], [138, 106, 76], [84, 60, 42]],      // Humus (dunkle Walderde)
+  [[204, 170, 124], [224, 196, 154], [176, 140, 98]],  // sandiger Boden
+  [[196, 128, 88], [220, 160, 118], [166, 104, 70]],   // Lehm (rötlich)
+  [[150, 140, 126], [176, 168, 152], [120, 112, 102]], // grauer Untergrund
 ];
-const TUNNEL_BROWN = [124, 86, 56];
+// Steinsorten: [Rand dunkel, Rand hell, Fläche, Glanz]
+const ROCK_COLORS = [
+  [[70, 68, 72], [104, 102, 108], [132, 132, 138], [168, 168, 174]],   // Granit grau
+  [[78, 66, 58], [116, 100, 86], [150, 130, 110], [184, 164, 140]],    // Sandstein braun
+  [[64, 70, 80], [96, 104, 116], [118, 128, 142], [156, 166, 180]],    // Schiefer bläulich
+  [[86, 62, 58], [128, 96, 88], [160, 124, 112], [196, 160, 146]],     // rötlicher Granit
+  [[58, 56, 60], [82, 80, 86], [98, 96, 102], [124, 122, 128]],        // Steinplatte (dunkler Schiefer)
+];
+const PEBBLE_COLORS = [[128, 126, 132], [150, 130, 108], [112, 120, 134], [164, 150, 132], [104, 92, 84]];
+const TUNNEL_BROWN = [104, 70, 46];
 
 function cellIsRock(x, y) {
   return x >= 0 && y >= 0 && x < W && y < H && world.cells[y * W + x] === ROCK;
 }
+const isTunnel = (x, y) => x >= 0 && y >= 0 && x < W && y < H && world.cells[y * W + x] === AIR && isUnderground(x, y);
 function nearTunnel(x, y) {
-  for (let k = 0; k < 4; k++) {
-    const nx = x + DX[k], ny = y + DY[k];
-    if (nx >= 0 && ny >= 0 && nx < W && ny < H && world.cells[ny * W + nx] === AIR && isUnderground(nx, ny)) return true;
-  }
+  for (let k = 0; k < 4; k++) if (isTunnel(x + DX[k], y + DY[k])) return true;
   return false;
+}
+// Zwei Zellen vom Gang entfernt (festgedrückte Gangwand)
+function near2Tunnel(x, y) {
+  return isTunnel(x + 2, y) || isTunnel(x - 2, y) || isTunnel(x, y + 2) || isTunnel(x, y - 2) ||
+    isTunnel(x + 1, y + 1) || isTunnel(x - 1, y + 1) || isTunnel(x + 1, y - 1) || isTunnel(x - 1, y - 1);
 }
 
 // Luft mitten im Sandhügel (der Eingang führt durch den Hügel) wird wie ein Gang gezeichnet
@@ -57,6 +71,26 @@ function inMound(x, y) {
   return l && r;
 }
 
+// Farbe des gewachsenen Bodens an einer Stelle (ohne Muster) – auch für die Gänge (dunkle Rückwand)
+function soilColor(x, y, i, g) {
+  // verzahnte Schichtgrenze: jede Zelle schaut 0–3 Zellen versetzt nach ihrer Schicht
+  const L = LAYER_COLORS[layerOf(x, Math.max(0, y + Math.round(world.fleck[i] * 3 + (g - 0.5) * 2.2)))];
+  const f = world.fleck[i];
+  // feine Streifen in der Schicht (leicht gewellt)
+  const st = Math.sin((y + f * 9) * 0.55 + x * 0.004);
+  const streif = st > 0.82 ? 0.06 : st < -0.88 ? -0.07 : 0;
+  // nach unten dunkler, Flecken: feucht = dunkler und etwas röter, trocken = heller
+  const tiefe = (y - SURFACE_Y) / (H - SURFACE_Y);
+  const hell = 1 + f * 0.09 + streif + (g - 0.5) * 0.035 - tiefe * 0.16;
+  const base = f < -0.35 ? L[2] : L[0];
+  const m = f < -0.35 ? Math.min(1, (-0.35 - f) * 3) : 0;
+  return [
+    (L[0][0] + (base[0] - L[0][0]) * m) * hell,
+    (L[0][1] + (base[1] - L[0][1]) * m) * hell * (f < -0.3 ? 0.98 : 1),
+    (L[0][2] + (base[2] - L[0][2]) * m) * hell * (f < -0.3 ? 0.96 : 1),
+  ];
+}
+
 function cellColor(x, y) {
   const i = y * W + x;
   const cell = world.cells[i];
@@ -64,26 +98,40 @@ function cellColor(x, y) {
 
   if (cell === AIR) {
     if (!isUnderground(x, y) && !inMound(x, y)) return 0;   // Himmel scheint durch
-    // Gang: braun mit Schichtfarbe, bröckliger Rand (helle Krümel am Boden, dunklere Ränder)
-    const base = LAYER_COLORS[layerOf(x, y)][0];
+    // Gang: dunkle Rückwand in der Farbe der Schicht. Unter der Decke liegt Schatten, am Boden heller Staub,
+    // viel benutzte Wege sind festgetreten (heller, glatter). Bröckliger Rand mit Krümeln.
+    const sc = soilColor(x, y, i, g);
     let edge = false;
     for (let k = 0; k < 4; k++) if (solidAt(x + DX[k], y + DY[k])) edge = true;
-    const m = edge ? 0.42 : 0.25;
-    let n = (g - 0.5) * 6;
+    let decke = 0;   // Wie nah ist die Decke darüber? (Schatten)
+    for (let d = 1; d <= 4; d++) if (solidAt(x, y - d)) { decke = (5 - d) / 4; break; }
+    const boden = solidAt(x, y + 1), boden2 = !boden && solidAt(x, y + 2);
+    const m = 0.28;
+    let n = (g - 0.5) * 7 - decke * 14;
+    if (boden) n += 12; else if (boden2) n += 5;
+    else if (edge) n -= 9;                                // Wand: klare dunkle Kante
     if (edge && g < 0.3) n += 14;                         // Krümel
-    if (solidAt(x, y + 1) && g > 0.65) n += 10;           // Sandkrümel am Gangboden
-    return rgba(lerp(TUNNEL_BROWN[0], base[0] * 0.8, m) + n,
-      lerp(TUNNEL_BROWN[1], base[1] * 0.8, m) + n,
-      lerp(TUNNEL_BROWN[2], base[2] * 0.8, m) + n);
+    if (boden && g > 0.7) n += 9;                         // Sandkrümel am Gangboden
+    const tr = world.traffic[i];
+    if (tr > 40) n += tr > 800 ? 13 : tr > 200 ? 9 : 5;   // Laufspur
+    return rgba(lerp(TUNNEL_BROWN[0], sc[0] * 0.62, m) + n,
+      lerp(TUNNEL_BROWN[1], sc[1] * 0.62, m) + n * 0.9,
+      lerp(TUNNEL_BROWN[2], sc[2] * 0.62, m) + n * 0.75);
   }
 
-  if (cell === ROCK) {   // grauer Stein mit gepunktetem dunklem Rand
+  if (cell === ROCK) {   // Stein mit dunklem Rand, Glanz oben links, Schatten unten rechts
+    const R = ROCK_COLORS[world.tex[i]] || ROCK_COLORS[0];
     let rim = false;
     for (let k = 0; k < 4; k++) if (!cellIsRock(x + DX[k], y + DY[k])) rim = true;
-    if (rim) return (x + y) % 2 ? rgba(72, 68, 70) : rgba(112, 110, 114);
-    const hi = !cellIsRock(x - 1, y - 1) || !cellIsRock(x - 2, y - 2) ? 22 : 0;
-    const n = (g - 0.5) * 22 + hi;
-    return rgba(128 + n, 130 + n, 136 + n);
+    if (rim) return (x * 7 + y * 3) % 5 < 2 ? rgba(...R[0]) : rgba(...R[1]);
+    const hi = !cellIsRock(x - 1, y - 1) || !cellIsRock(x - 2, y - 2) ? 1 : 0;
+    const lo = !cellIsRock(x + 1, y + 1) || !cellIsRock(x + 2, y + 2) ? 1 : 0;
+    const n = (g - 0.5) * 18 + (world.fleck[i] * 10);
+    const c = hi ? R[3] : R[2];
+    const k = lo ? 0.82 : 1;
+    // Sprenkel im Granit
+    if (g > 0.93 && world.tex[i] !== 2 && world.tex[i] !== 4) return rgba(c[0] * 0.7, c[1] * 0.7, c[2] * 0.7);
+    return rgba((c[0] + n) * k, (c[1] + n) * k, (c[2] + n) * k);
   }
 
   let col;
@@ -99,23 +147,33 @@ function cellColor(x, y) {
     const c = NEEDLE[(t + (g > 0.7 ? 3 : 0)) & 7];
     col = [c[0] + n, c[1] + n, c[2] + n];
   } else {
-    const L = LAYER_COLORS[layerOf(x, y)];
+    const sc = soilColor(x, y, i, g);
     const t = world.tex[i];
-    const n = (g - 0.5) * 4;
-    if (t === 3) {   // Kiesel
+    if (t === 3) {   // Kiesel in verschiedenen Farben, mit dunklem Rand und hellem Punkt
       let rim = false;
       for (let k = 0; k < 4; k++) {
         const nx = x + DX[k], ny = y + DY[k];
         if (nx < 0 || ny < 0 || nx >= W || ny >= H || world.tex[ny * W + nx] !== 3) rim = true;
       }
-      col = rim ? [84, 80, 82] : [126 + n * 3, 126 + n * 3, 132 + n * 3];
-    } else if (t === 1) col = [L[1][0] + n, L[1][1] + n, L[1][2] + n];
-    else if (t === 2) col = [L[0][0] * 0.55, L[0][1] * 0.5, L[0][2] * 0.45];
-    else col = [L[0][0] + n, L[0][1] + n, L[0][2] + n];
-    // bröckliger Rand am Gang: ausgebrochene, dunklere Stücke
+      const pc = PEBBLE_COLORS[(hash2(x >> 2, y >> 2, 3) * 5) | 0];
+      const top = !(y > 0 && world.tex[i - W] === 3);
+      col = rim ? (top && g > 0.5 ? [pc[0] * 1.1, pc[1] * 1.1, pc[2] * 1.1] : [pc[0] * 0.62, pc[1] * 0.62, pc[2] * 0.62])
+        : [pc[0] + (g - 0.5) * 12, pc[1] + (g - 0.5) * 12, pc[2] + (g - 0.5) * 12];
+    } else if (t === 1) col = [sc[0] * 1.09, sc[1] * 1.1, sc[2] * 1.11];
+    else if (t === 2) col = [sc[0] * 0.58, sc[1] * 0.53, sc[2] * 0.48];
+    else if (t === 4) col = [sc[0] * 0.8 + 8, sc[1] * 0.74 + 4, sc[2] * 0.66];       // feine Wurzel (zart)
+    else if (t === 5) col = g < 0.3 ? [92, 64, 42] : g < 0.75 ? [108, 76, 50] : [126, 90, 60];   // dicke Wurzel
+    else if (t === 6) col = [sc[0] * 0.86, sc[1] * 0.83, sc[2] * 0.8];                  // alter Wurmgang
+    else if (t === 7) col = g < 0.4 ? [236, 226, 204] : [204, 188, 160];                 // Schneckenhaus
+    else if (t === 8) col = [sc[0] * 0.97 + 4, sc[1] * 0.88, sc[2] * 0.82];             // Lehmlinse
+    else if (t === 9) col = g < 0.5 ? [52, 40, 34] : [70, 54, 44];                      // Holzkohle
+    else col = sc;
+    // bröckliger Rand am Gang: ausgebrochene, dunklere Stücke; dahinter festgedrückte Wand
     if (nearTunnel(x, y)) {
-      const k = g < 0.45 ? 0.62 : 0.8;
+      const k = g < 0.4 ? 0.64 : 0.8;
       col = [col[0] * k, col[1] * k * 0.97, col[2] * k * 0.94];
+    } else if (g < 0.35 && near2Tunnel(x, y)) {
+      col = [col[0] * 0.9, col[1] * 0.9, col[2] * 0.9];
     }
   }
   return rgba(col[0], col[1], col[2]);
@@ -123,6 +181,18 @@ function cellColor(x, y) {
 
 // Nur den geänderten Bereich neu berechnen
 function redrawTerrain() {
+  // Laufspuren: einzelne Zellen über die ganze Welt verstreut – nur diese neu färben
+  if (world.spur.length) {
+    let sx0 = W, sy0 = H, sx1 = 0, sy1 = 0;
+    for (const i of world.spur) {
+      const x = i % W, y = (i / W) | 0;
+      terrainPixels[i] = cellColor(x, y);
+      if (x < sx0) sx0 = x; if (x > sx1) sx1 = x; if (y < sy0) sy0 = y; if (y > sy1) sy1 = y;
+    }
+    world.spur.length = 0;
+    terrainCtx.putImageData(terrainImage, 0, 0, sx0, sy0, sx1 - sx0 + 1, sy1 - sy0 + 1);
+    if (!world.dirtyRect) { world.dirty = false; return; }
+  }
   const r = world.dirtyRect || { x0: 0, y0: 0, x1: W - 1, y1: H - 1 };
   const x0 = Math.max(0, r.x0), y0 = Math.max(0, r.y0), x1 = Math.min(W - 1, r.x1), y1 = Math.min(H - 1, r.y1);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) terrainPixels[y * W + x] = cellColor(x, y);
@@ -303,7 +373,9 @@ function drawAnt(g, a, cam, cw, ch, now) {
     if (a.vfZeit > 0.15) { a.vf = a.face; a.vfZeit = 0; a.vdreh = 0.2; }
   } else a.vfZeit = 0;
   if (a.vdreh > 0) a.vdreh = Math.max(0, a.vdreh - bildDt);
-  const cr = Math.cos(a.vr), sr = Math.sin(a.vr);
+  // Beim Fühler-Kontakt und Schnuppern wackelt der Körper ein wenig (Kopf tastet hin und her)
+  const wack = a.pause > 0 ? Math.sin(now / 65 + (a.ph || 0)) * 0.08 : 0;
+  const cr = Math.cos(a.vr + wack), sr = Math.sin(a.vr + wack);
   // Füße auf den Boden setzen: halbe Zelle in Richtung Boden verschieben; im Kampf zappeln sie hin und her
   const jit = a.foe ? Math.sin(now / 25 + a.walk) * 0.3 : 0;
   const sx = (fx + 0.5 - sr * 0.5 + jit - cam.x) * s + cw / 2, sy = (fy + 0.5 + cr * 0.5 - cam.y) * s + ch / 2;
@@ -356,6 +428,7 @@ function render(screenCtx, cw, ch, cam) {
   drawSkyForeground(sceneCtx);
   sceneCtx.drawImage(terrain, 0, 0);
   drawSources(sceneCtx);
+  if (typeof lebenZeichnen === 'function') lebenZeichnen(sceneCtx);   // Regenwürmer, Engerlinge, Staub (leben.js)
   applyLight(sceneCtx, W, H);
   drawSkyBackground(offCtx, performance.now());
   offCtx.drawImage(scene, 0, 0);

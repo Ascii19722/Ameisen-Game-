@@ -453,6 +453,7 @@ function moveRoyal(ch) {
   assignRole(old);
   ch.royal = true;
   ch.role = 'queen';
+  roleVersion++;
   world.royal = ch;
   world.moves++;
   colony.moveQueen = true;

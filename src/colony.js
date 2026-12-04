@@ -97,6 +97,7 @@ function addSource() {
 }
 
 function assignRole(ch) {
+  roleVersion++;
   if (ch.royal) { ch.role = 'queen'; return; }
   // Abfallkammer: abseits, weit weg vom Eingang
   if (!world.chambers.some(c => c.role === 'waste') && world.chambers.length >= 5 && Math.abs(ch.cx - world.entranceX) > 50) {
@@ -115,18 +116,40 @@ const listOf = item => (item.kind === 'egg' || item.kind === 'larva' || item.kin
 // Wärme: Tagsüber ist es oben warm, nachts und morgens unten. Gibt es mehrere Larven- oder
 // Puppenkammern, kommt die Brut in die wärmste.
 const isWarmDay = () => sky.time > 0.3 && sky.time < 0.75;
+
+// Merkzettel für warmRoom/bestRole: Diese Fragen kommen bei jeder Entscheidung hundertfach, die Antwort
+// ändert sich aber nur, wenn eine Kammer dazukommt, eine Aufgabe bekommt oder es warm/kalt wird.
+let roleVersion = 0;
+const roleMemo = { chambers: null, n: -1, v: -1, warm: null, best: {}, room: {} };
+function freshMemo() {
+  const m = roleMemo, warm = isWarmDay();
+  if (m.chambers !== world.chambers || m.n !== world.chambers.length || m.v !== roleVersion || m.warm !== warm) {
+    m.chambers = world.chambers; m.n = world.chambers.length; m.v = roleVersion; m.warm = warm;
+    m.best = {}; m.room = {};
+  }
+  return m;
+}
+
 function warmRoom(role) {
   if (role !== 'larvae' && role !== 'pupae') return null;
+  const m = freshMemo();
+  if (role in m.room) return m.room[role];
   const list = world.chambers.filter(c => c.role === role);
-  if (list.length < 2) return null;
-  list.sort((a, b) => a.cy - b.cy);
-  return isWarmDay() ? list[0] : list[list.length - 1];
+  let r = null;
+  if (list.length >= 2) {
+    list.sort((a, b) => a.cy - b.cy);
+    r = m.warm ? list[0] : list[list.length - 1];
+  }
+  return (m.room[role] = r);
 }
 
 // Die Kammer-Aufgabe, die für dieses Ding gerade gilt (erste vorhandene aus der Ausweich-Liste)
 function bestRole(role) {
-  for (const r of ROLE_FALLBACK[role]) if (world.chambers.some(c => c.role === r)) return r;
-  return null;
+  const m = freshMemo();
+  if (role in m.best) return m.best[role];
+  let found = null;
+  for (const r of ROLE_FALLBACK[role]) if (world.chambers.some(c => c.role === r)) { found = r; break; }
+  return (m.best[role] = found);
 }
 function roomFor(role) {
   const r = bestRole(role);
@@ -236,7 +259,11 @@ function removeItem(item) {
   if (k >= 0) list.splice(k, 1);
 }
 
-function foodCount() { return colony.food.filter(f => !f.by).length; }
+function foodCount() {
+  let n = 0;
+  for (const f of colony.food) if (!f.by) n++;
+  return n;
+}
 // Wie viel Futter in die Vorratskammern passt (Plätze am Boden × 5 Lagen)
 function foodCapacity() {
   const r = bestRole('food');

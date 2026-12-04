@@ -190,6 +190,13 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
   Noch offen: Kolonien begegnen/bekämpfen sich nicht, eigene Bilder für Feuerameisen, weitere Arten.
 - Leistung: Taste I zeigt Bilder/s und Rechen-/Zeichenzeit. Laufkarte (walkMap in ants.js) wird nur bei
   markDirty neu berechnet – Boden nie ohne markDirty ändern.
+- Leistung (Dez. 2026): Eingebaute Sprites IMMER mit `blit(g, img, x, y, w, h)` (sprites.js) zeichnen, nicht mit
+  drawImage – blit nimmt sie aus dem Sprite-Atlas (ImageBitmap, eine Textur statt hunderter Canvas). Nachts
+  kommt die Tönung aus einer getönten Atlas-Kopie (`spriteTint`); nur mit eigenen PNGs gibt es noch die
+  Extra-Ebene. Ameisen werden mit einem `setTransform` gesetzt (kein save/restore pro Ameise).
+  Zeitraffer: höchstens `SIM_BUDGET` (10 ms) Rechnen pro Bild (main.js), sonst läuft er langsamer
+  (HUD zeigt „schafft N×“). Kammer-Fragen (`bestRole`, `warmRoom`) sind gemerkt – nach Änderung einer
+  Kammer-Aufgabe `roleVersion++` (passiert in assignRole/moveRoyal).
 
 ## Arbeitsweise
 - In Stufen bauen (siehe START.md). Pro Stufe nur das, was dazugehört.

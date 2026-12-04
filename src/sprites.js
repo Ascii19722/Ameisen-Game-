@@ -414,3 +414,68 @@ const spiderSprites = [];
     spiderSprites.push(cv);
   }
 })();
+
+// ---------- Sprite-Atlas (für flüssiges Zeichnen bei vielen Ameisen) ----------
+// Die vorgezeichneten Bilder oben liegen in vielen kleinen Canvas mit „willReadFrequently“ (nötig für
+// pixelate). Solche Canvas liegen im normalen Speicher, nicht auf der Grafikkarte – jedes drawImage davon
+// kostet Kopierarbeit, bei 1000 Ameisen tausendmal pro Bild. Darum werden alle Bilder beim ersten Zeichnen
+// auf wenige große Atlas-Seiten kopiert und als ImageBitmap einmal an die Grafikkarte gegeben.
+// Nachts gibt es von jeder Seite eine getönte Kopie (spart die große Extra-Ebene im Bildschirm-Format).
+const ATLAS_SIZE = 1024, ATLAS_PAD = 2;
+const atlasPages = [];   // { cv, g, x, y, rowH, bmp, ver, tint, tintG, tintKey, tintAt }
+function atlasPage() {
+  const cv = document.createElement('canvas');
+  cv.width = ATLAS_SIZE;
+  cv.height = ATLAS_SIZE;
+  const page = { cv, g: cv.getContext('2d'), x: ATLAS_PAD, y: ATLAS_PAD, rowH: 0, bmp: null, ver: 0, tint: null, tintG: null, tintKey: '' };
+  atlasPages.push(page);
+  return page;
+}
+// Bild in den Atlas legen (Regal-Verfahren: Reihe für Reihe von links nach rechts)
+function atlasAdd(img) {
+  const w = img.width, h = img.height;
+  if (w + ATLAS_PAD * 2 > ATLAS_SIZE || h + ATLAS_PAD * 2 > ATLAS_SIZE) { img._at = false; return false; }
+  let p = atlasPages[atlasPages.length - 1] || atlasPage();
+  if (p.x + w + ATLAS_PAD > ATLAS_SIZE) { p.x = ATLAS_PAD; p.y += p.rowH + ATLAS_PAD; p.rowH = 0; }
+  if (p.y + h + ATLAS_PAD > ATLAS_SIZE) p = atlasPage();
+  p.g.drawImage(img, p.x, p.y);
+  img._at = { p, x: p.x, y: p.y, w, h };
+  p.x += w + ATLAS_PAD;
+  p.rowH = Math.max(p.rowH, h);
+  // Neues ImageBitmap anfordern; bis es fertig ist, wird direkt aus dem Atlas-Canvas gezeichnet
+  const ver = ++p.ver;
+  p.bmp = null;
+  p.tintKey = '';
+  if (typeof createImageBitmap === 'function') {
+    createImageBitmap(p.cv).then(b => { if (p.ver === ver) p.bmp = b; }).catch(() => {});
+  }
+  return img._at;
+}
+// Getönte Kopie für die Nacht (nur neu, wenn sich die Lichtfarbe merklich ändert)
+let spriteTint = null;   // null = Tag, sonst [r, g, b, a] aus skyColors(...).light
+function atlasSource(p) {
+  if (!spriteTint) return p.bmp || p.cv;
+  const l = spriteTint, key = `${l[0] >> 2},${l[1] >> 2},${l[2] >> 2},${Math.round(l[3] * 100)},${p.ver}`;
+  // höchstens alle 0,2 s neu tönen (in der Dämmerung ändert sich das Licht ständig ein bisschen)
+  const now = performance.now();
+  if (p.tintKey !== key && (!p.tintKey || p.tintKey.split(',')[4] !== String(p.ver) || now - p.tintAt > 200)) {
+    p.tintAt = now;
+    if (!p.tint) { p.tint = document.createElement('canvas'); p.tint.width = p.tint.height = ATLAS_SIZE; p.tintG = p.tint.getContext('2d'); }
+    const g = p.tintG;
+    g.globalCompositeOperation = 'copy';
+    g.drawImage(p.cv, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = `rgba(${l[0] | 0},${l[1] | 0},${l[2] | 0},${l[3].toFixed(3)})`;
+    g.fillRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
+    g.globalCompositeOperation = 'source-over';
+    p.tintKey = key;
+  }
+  return p.tint;
+}
+// Statt g.drawImage(img, x, y, w, h) für eingebaute Sprites
+function blit(g, img, x, y, w, h) {
+  let at = img._at;
+  if (at === undefined) at = atlasAdd(img);
+  if (!at) { g.drawImage(img, x, y, w, h); return; }
+  g.drawImage(atlasSource(at.p), at.x, at.y, at.w, at.h, x, y, w, h);
+}

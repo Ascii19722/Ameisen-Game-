@@ -128,7 +128,8 @@ function drawHud() {
     if (enemies.length) angriff = true;
   });
   const small = `${teile.join(' · ')}${angriff ? ' · ANGRIFF!' : ''}`;
-  const clock = `Tag ${sky.day} · ${clockText()}${paused ? ' · Pause' : ''}${speed > 1 ? ' · ' + speed + '×' : ''}`;
+  const real = perf.realSpeed < speed * 0.9 ? ` (schafft ${Math.max(1, Math.round(perf.realSpeed))}×)` : '';
+  const clock = `Tag ${sky.day} · ${clockText()}${paused ? ' · Pause' : ''}${speed > 1 ? ' · ' + speed + '×' + real : ''}`;
   const bigW = ctx.measureText(big).width;
   ctx.font = `600 ${Math.round(15 * u)}px system-ui, sans-serif`;
   const smallW = ctx.measureText(small + '    ' + clock).width;
@@ -169,7 +170,7 @@ function drawHud() {
 }
 
 // Leistungsanzeige (Taste I): Bilder pro Sekunde und wie lange Rechnen und Zeichnen dauern
-const perf = { show: false, fps: 60, sim: 0, draw: 0 };
+const perf = { show: false, fps: 60, sim: 0, draw: 0, realSpeed: 1 };
 function drawPerf() {
   const u = canvas.height / 1080;
   const text = `${Math.round(perf.fps)} Bilder/s · Rechnen ${perf.sim.toFixed(1)} ms · Zeichnen ${perf.draw.toFixed(1)} ms · ${alleZaehlen(() => ants.length)} Ameisen`;
@@ -183,17 +184,26 @@ function drawPerf() {
   ctx.fillText(text, canvas.width - w - 12 * u, canvas.height - 36 * u);
 }
 
+const SIM_BUDGET = 10;   // ms Rechenzeit pro Bild (bei 60 Bildern/s bleiben ~6 ms fürs Zeichnen)
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   perf.fps += ((now - last > 0 ? 1000 / (now - last) : 60) - perf.fps) * 0.05;
   last = now;
-  // Zeitraffer: bis 16 Rechenschritte pro Bild, darüber werden die Schritte größer (sonst ruckelt es)
+  // Zeitraffer: bis 16 Rechenschritte pro Bild, darüber werden die Schritte größer (sonst ruckelt es).
+  // Höchstens SIM_BUDGET ms Rechnen pro Bild: Bei sehr vielen Ameisen läuft der Zeitraffer dann etwas
+  // langsamer als eingestellt, aber das Bild bleibt flüssig (statt zu ruckeln).
   const t0 = performance.now();
   if (!paused) {
     const n = Math.min(speed, 16), sub = dt * speed / n;
-    for (let k = 0; k < n; k++) step(sub);
-  }
+    let done = 0;
+    while (done < n) {
+      step(sub);
+      done++;
+      if (performance.now() - t0 > SIM_BUDGET) break;
+    }
+    perf.realSpeed += (speed * done / n - perf.realSpeed) * 0.1;
+  } else perf.realSpeed = speed;
   const t1 = performance.now();
   moveCam(dt);
   render(ctx, canvas.width, canvas.height, cam);
@@ -225,13 +235,19 @@ tempoButtons.forEach(b => b.addEventListener('click', () => {
 const warp = document.getElementById('warp'), warpText = document.getElementById('warpText');
 warp.addEventListener('input', () => { speed = +warp.value; paused = false; });
 warp.addEventListener('change', () => warp.blur());
+let tempoKey = '';
 function updateTempoButtons() {
+  const key = paused + ':' + speed;
+  if (tempoKey === key) return;
+  tempoKey = key;
   tempoButtons.forEach(b => {
     const v = +b.dataset.s;
     b.classList.toggle('an', v === 0 ? paused : !paused && v === speed);
   });
+  // Nur ändern, wenn nötig: jede Änderung an der Seite kostet den Browser Arbeit (Neu-Berechnen des Layouts)
   if (+warp.value !== speed) warp.value = speed;
-  warpText.textContent = speed + '×';
+  const t = speed + '×';
+  if (warpText.textContent !== t) warpText.textContent = t;
 }
 
 // Bau-Editor: erst speichern, dann wechseln (von dort geht es mit „Zurück zum Spiel“ wieder hierher)

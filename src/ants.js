@@ -42,27 +42,36 @@ function isWalkable(x, y) {
   return walkMap[y * W + x] === 1;
 }
 
+// Nachbarn als Abstand im Raster (gleiche Reihenfolge wie DX/DY)
+const NB = DX.map((dx, k) => DY[k] * W + dx);
+
+// isGoal darf null sein (dann wird nur gesammelt, z. B. beim Umherlaufen)
 function bfs(start, isGoal, maxNodes) {
   if (world.walkRect) refreshWalk();
-  bfsStamp++;
+  const stamp = ++bfsStamp, cells = world.cells, mark = bfsMark, prev = bfsPrev, queue = bfsQueue, walk = walkMap;
   let head = 0, tail = 0;
-  bfsQueue[tail++] = start;
-  bfsMark[start] = bfsStamp;
-  bfsPrev[start] = -1;
+  queue[tail++] = start;
+  mark[start] = stamp;
+  prev[start] = -1;
   while (head < tail) {
-    const i = bfsQueue[head++];
-    if (isGoal(i)) { bfsCount = tail; return i; }
+    const i = queue[head++];
+    if (isGoal !== null && isGoal(i)) { bfsCount = tail; return i; }
     if (tail >= maxNodes) continue;
-    const x = i % W, y = (i / W) | 0;
+    const x = i % W, y = (i - x) / W;
+    // Am Rand der Welt einzeln prüfen, sonst schnell ohne Grenz-Abfragen
+    const edge = x === 0 || y === 0 || x === W - 1 || y === H - 1;
     for (let k = 0; k < 8; k++) {
-      const nx = x + DX[k], ny = y + DY[k];
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
-      const j = ny * W + nx;
-      if (bfsMark[j] === bfsStamp || walkMap[j] !== 1) continue;
-      if (k >= 4 && solidAt(nx, y) && solidAt(x, ny)) continue;   // nicht durch Ecken quetschen
-      bfsMark[j] = bfsStamp;
-      bfsPrev[j] = i;
-      bfsQueue[tail++] = j;
+      if (edge) {
+        const nx = x + DX[k], ny = y + DY[k];
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      }
+      const j = i + NB[k];
+      if (mark[j] === stamp || walk[j] !== 1) continue;
+      // nicht durch Ecken quetschen
+      if (k >= 4 && cells[i + DX[k]] !== AIR && cells[i + DY[k] * W] !== AIR) continue;
+      mark[j] = stamp;
+      prev[j] = i;
+      queue[tail++] = j;
     }
   }
   bfsCount = tail;
@@ -265,7 +274,7 @@ function wander(a, nodes) {
     }, N);
     if (setPath(a, goal)) { a.state = 'wander'; return; }
   }
-  bfs(start, () => false, nodes);
+  bfs(start, null, nodes);
   if (bfsCount > 12) {
     setPath(a, bfsQueue[randInt(Math.min(10, bfsCount - 1), bfsCount - 1)]);
     a.state = 'wander';

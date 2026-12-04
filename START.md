@@ -21,7 +21,7 @@ Tasten:
 | 3c | Soldatinnen, Pflegerinnen, HUD mit echten Zahlen, Speichern, "Neue Kolonie" | fertig |
 | 4 | Beute gemeinsam tragen, Abfallkammer/Abfallhaufen, Brut nach Wärme, Zeitknöpfe | fertig |
 | 5 | Feinde: Spinne an der Oberfläche, rote Räuber-Ameisen; Kampf, Soldatinnen verteidigen | fertig |
-| 6 | Ambient-Sound | offen |
+| 6 | Ambient-Sound | fertig (src/sound.js: Wind, Klangteppich, Vögel, Grillen, Krabbeln, Graben, Kampf; 🔊-Knopf, Schieber, Taste M) |
 | 7 | Größere Welt, .exe | .exe fertig (build-exe.sh), Rest offen |
 
 ## Vorbilder

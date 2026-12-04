@@ -162,17 +162,6 @@ function drawSources(g) {
 
 // ---------- Ameisen ----------
 
-function antWorldPos(a) {
-  let fx = a.x, fy = a.y;
-  if (a.path && a.pi < a.path.length) {
-    const n = a.path[a.pi];
-    fx += (n % W - a.x) * a.t;
-    fy += (((n / W) | 0) - a.y) * a.t;
-  }
-  // Füße auf den Boden setzen: halbe Zelle in Richtung Boden verschieben
-  return [fx + 0.5 - Math.sin(a.rot) * 0.5, fy + 0.5 + Math.cos(a.rot) * 0.5];
-}
-
 function itemImage(it, now) {
   const frames = itemSprites[it.kind === 'corpse' ? 'corpse_' + it.caste : it.kind];
   return frames.length > 1 ? frames[Math.floor(now / 160 + it.ph) % frames.length] : frames[0];
@@ -234,51 +223,61 @@ function drawItems(g, cam, cw, ch, now) {
       const sx = (it.x + 0.5 - cam.x) * s + cw / 2;
       const sy = (it.y + 1 - cam.y) * s + ch / 2 - ITEM_HALF[it.kind] * ITEM_SCALE * k * sc;
       if (sx < -40 || sy < -40 || sx > cw + 40 || sy > ch + 40) continue;
-      g.drawImage(img, sx - size / 2, sy - size / 2, size, size);
+      blit(g, img, sx - size / 2, sy - size / 2, size, size);
     }
   }
 }
 
 function drawAnts(g, cam, cw, ch) {
-  const s = cam.zoom;
-  const k = s / SPRITE_RES;   // Sprite-Pixel → Bildschirm
   const now = performance.now();
   g.imageSmoothingEnabled = false;
   drawPlants(g, cam, cw, ch, now);
   drawItems(g, cam, cw, ch, now);
   for (const e of enemies) if (e.type === 'spider') drawSpider(g, e, cam, cw, ch, now);
-  for (const a of ants.concat(enemies.filter(e => e.type === 'raider'))) {
-    const [wx, wy] = antWorldPos(a);
-    // Im Kampf zappeln sie hin und her
-    const jit = a.foe ? Math.sin(now / 25 + a.walk) * 0.3 : 0;
-    const sx = (wx + jit - cam.x) * s + cw / 2, sy = (wy - cam.y) * s + ch / 2;
-    if (sx < -60 || sy < -60 || sx > cw + 60 || sy > ch + 60) continue;
-    // Beim Umdrehen wird der Körper kurz schmal (dreht sich zu uns und wieder weg)
-    const squash = a.turn > 0 ? Math.max(0.15, Math.abs(a.turn / 0.2 * 2 - 1)) : 1;
-    g.save();
-    g.translate(sx, sy);
-    g.rotate(a.rot);
-    g.scale(a.face * squash, 1);
-    const pic = a.art && ameisenBild(a, now);
-    let mx, my;   // Maul: hier sitzt, was sie trägt
-    if (pic) {
-      [mx, my] = drawAntPicture(g, pic, s);
-    } else {
-      const img = spritesFor(a.art, a.caste)[a.carry ? 1 : 0][Math.floor(a.walk) % WALK_FRAMES];
-      const size = img.width * k;
-      g.drawImage(img, -size / 2, -Math.round(img.width * 0.62) * k, size, size);
-      const u = SPRITE_RES * casteLook(a.art, a.caste).size * k;
-      mx = 1.75 * u; my = -0.8 * u;
-    }
-    if (a.load) {   // Futter oder Brut zwischen den Kiefern
-      const li = itemImage(a.load, now), sc = 0.85 * itemScale(a.load), size = li.width * k * sc;
-      g.drawImage(li, mx - size / 2, my - size / 2, size, size);
-    } else if (pic && a.carry && !animBilder(a.art, a.caste, 'seite', 'tragen', false)) {
-      // eigenes Bild ohne „tragen“: Sandkorn ans Maul malen
-      const sand = itemImage({ kind: 'crumb' }, now), size = sand.width * k * 0.7;
-      g.drawImage(sand, mx - size / 2, my - size / 2, size, size);
-    }
-    g.restore();
+  for (const a of ants) drawAnt(g, a, cam, cw, ch, now);
+  for (const e of enemies) if (e.type === 'raider') drawAnt(g, e, cam, cw, ch, now);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// Eine Ameise zeichnen. Statt save/translate/rotate/scale/restore wird die Lage mit einem einzigen
+// setTransform gesetzt – bei 1000 Ameisen spart das tausende Aufrufe pro Bild.
+function drawAnt(g, a, cam, cw, ch, now) {
+  const s = cam.zoom;
+  const k = s / SPRITE_RES;   // Sprite-Pixel → Bildschirm
+  // Lage in der Welt (ohne neues Array, das spart Müll für den Speicher-Aufräumer)
+  let fx = a.x, fy = a.y;
+  if (a.path && a.pi < a.path.length) {
+    const n = a.path[a.pi];
+    fx += (n % W - a.x) * a.t;
+    fy += (((n / W) | 0) - a.y) * a.t;
+  }
+  const cr = a.tx !== undefined ? a.tx : Math.cos(a.rot), sr = a.ty !== undefined ? a.ty : Math.sin(a.rot);
+  // Füße auf den Boden setzen: halbe Zelle in Richtung Boden verschieben; im Kampf zappeln sie hin und her
+  const jit = a.foe ? Math.sin(now / 25 + a.walk) * 0.3 : 0;
+  const sx = (fx + 0.5 - sr * 0.5 + jit - cam.x) * s + cw / 2, sy = (fy + 0.5 + cr * 0.5 - cam.y) * s + ch / 2;
+  if (sx < -60 || sy < -60 || sx > cw + 60 || sy > ch + 60) return;
+  // Beim Umdrehen wird der Körper kurz schmal (dreht sich zu uns und wieder weg)
+  const squash = a.turn > 0 ? Math.max(0.15, Math.abs(a.turn / 0.2 * 2 - 1)) : 1;
+  const f = a.face * squash;
+  g.setTransform(cr * f, sr * f, -sr, cr, sx, sy);
+  const pic = a.art && ameisenBild(a, now);
+  let mx, my;   // Maul: hier sitzt, was sie trägt
+  if (pic) {
+    [mx, my] = drawAntPicture(g, pic, s);
+  } else {
+    const img = spritesFor(a.art, a.caste)[a.carry ? 1 : 0][Math.floor(a.walk) % WALK_FRAMES];
+    const size = img.width * k;
+    blit(g, img, -size / 2, -Math.round(img.width * 0.62) * k, size, size);
+    const u = SPRITE_RES * casteLook(a.art, a.caste).size * k;
+    mx = 1.75 * u; my = -0.8 * u;
+  }
+  if (a.load) {   // Futter oder Brut zwischen den Kiefern
+    const li = itemImage(a.load, now), sc = 0.85 * itemScale(a.load), size = li.width * k * sc;
+    blit(g, li, mx - size / 2, my - size / 2, size, size);
+  } else if (pic && a.carry && !animBilder(a.art, a.caste, 'seite', 'tragen', false)) {
+    // eigenes Bild ohne „tragen“: Sandkorn ans Maul malen
+    const sand = itemImage({ kind: 'crumb' }, now), size = sand.width * k * 0.7;
+    blit(g, sand, mx - size / 2, my - size / 2, size, size);
   }
 }
 
@@ -291,7 +290,7 @@ function drawSpider(g, e, cam, cw, ch, now) {
   g.save();
   g.translate(sx, sy);
   g.scale(e.face, 1);
-  g.drawImage(img, -img.width * k / 2, -SPIDER_GROUND * k, img.width * k, img.height * k);
+  blit(g, img, -img.width * k / 2, -SPIDER_GROUND * k, img.width * k, img.height * k);
   g.restore();
 }
 
@@ -313,11 +312,22 @@ function render(screenCtx, cw, ch, cam) {
   screenCtx.imageSmoothingEnabled = false;
   screenCtx.drawImage(off, cw / 2 - cam.x * s, ch / 2 - cam.y * s, W * s, H * s);
 
-  // Tagsüber gibt es keine Licht-Tönung: dann die Ameisen direkt auf den Bildschirm (spart zwei Durchgänge)
-  if (skyColors(sky.time).light[3] <= 0.005) { drawAnts(screenCtx, cam, cw, ch); return; }
+  // Tagsüber gibt es keine Licht-Tönung: dann die Ameisen direkt auf den Bildschirm.
+  // Nachts auch, aber aus der getönten Atlas-Kopie (siehe sprites.js). Nur wenn eigene Bilder (PNG)
+  // im Spiel sind, braucht es die Extra-Ebene, die alles auf einmal tönt.
+  const light = skyColors(sky.time).light;
+  if (light[3] <= 0.005 || !eigeneBilderDa()) {
+    spriteTint = light[3] <= 0.005 ? null : light;
+    drawAnts(screenCtx, cam, cw, ch);
+    spriteTint = null;
+    return;
+  }
   if (antLayer.width !== cw || antLayer.height !== ch) { antLayer.width = cw; antLayer.height = ch; }
   antCtx.clearRect(0, 0, cw, ch);
   drawAnts(antCtx, cam, cw, ch);
   applyLight(antCtx, cw, ch);
   screenCtx.drawImage(antLayer, 0, 0);
 }
+
+// Gibt es eigene Ameisen- oder Pflanzenbilder?
+const eigeneBilderDa = () => Object.keys(BILDER.ameisen).length > 0 || Object.keys(BILDER.pflanzen).length > 0;

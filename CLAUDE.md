@@ -25,7 +25,8 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 - `src/sky.js` – Himmel, Sonne/Mond, Sterne, Wolken, Wald, Tageszeit
 - `src/render.js` – Zeichnen (Pixel-Art, ein Pixel = eine Zelle, dann hochskaliert)
 - `src/enemies.js` – Feinde (Spinne, rote Räuber-Ameisen) und Kampf
-- `src/save.js` – Speichern im Browser (localStorage), „Neue Kolonie“
+- `src/save.js` – Speichern im Browser (localStorage), „Neue Welt“
+- `src/kolonien.js` – mehrere Kolonien: Liste `kolonien`, kolonieWechseln, fuerJedeKolonie, neueWelt
 - `src/main.js` – Start, Spielschleife, Tasten, HUD
 - `src/arten.js` – Ameisen-Arten (Waldameise, Feuerameise, Honigameise, Bullet) + Suchwörter für Sorten,
   Ansichten, Animationen. `src/pflanzen.js` – Futterpflanzen (neue Pflanze = neuer Eintrag).
@@ -171,7 +172,13 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 ## Ausbau-Ziel (Nutzerwunsch)
 - OPEN WORLD mit MEHREREN KOLONIEN verschiedener Arten gleichzeitig (Feuerameisen, Honigameisen, Bullet …).
   Nutzer zeichnet Ameisen (Seite UND oben) und Pflanzen selbst in Claude Design als PNG-Einzelbilder.
-  Bisher gibt es nur EINE Kolonie (colony/ants/world.royal sind einzeln) – mehrere Kolonien = nächster großer Umbau.
+  ERSTER SCHRITT FERTIG (src/kolonien.js): Welt 800 breit, links Waldameisen, rechts Feuerameisen (WELT_PLAN).
+  Jede Kolonie hat ein Gebiet (world.xMin/xMax) – dort ist für sie im Boden „Weltrand“, die Nester wachsen nicht
+  ineinander. Der übrige Code kennt weiter nur EINE Kolonie: kolonieWechseln(k) tauscht `colony`, `ants`, `enemies`
+  und die Nest-Felder von `world` (NEST_FELDER) aus; fuerJedeKolonie(fn) macht etwas für alle. Max. 1000 Ameisen
+  zusammen (maxAnts). Hügel je Art: ARTEN[art].huegel = 'erde' oder Nadeln (world.huegel je Spalte).
+  Spielstand v2 (ameisen-sim-v2); ein alter v1-Stand wird übernommen (altes Nest links, Feuerameisen rechts daneben).
+  Noch offen: Kolonien begegnen/bekämpfen sich nicht, eigene Bilder für Feuerameisen, weitere Arten.
 - Leistung: Taste I zeigt Bilder/s und Rechen-/Zeichenzeit. Laufkarte (walkMap in ants.js) wird nur bei
   markDirty neu berechnet – Boden nie ohne markDirty ändern.
 

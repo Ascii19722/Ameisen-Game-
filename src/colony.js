@@ -11,7 +11,8 @@ const LARVA_MIN_AGE = 60;
 const COCOON_TIME = 90;       // Kokon → neue Ameise
 const QUEEN_EAT = 45;         // die Königin isst alle 45 s eine Portion
 const LAY_GAP = 14;           // so oft legt sie ein Ei, wenn sie satt ist (sie tut fast nichts anderes)
-const MAX_ANTS = 1000;
+const MAX_ANTS = 1000;        // für alle Kolonien zusammen (sie teilen sich die Plätze)
+const maxAnts = () => MAX_ANTS / Math.max(1, typeof kolonien === 'undefined' ? 1 : kolonien.length);
 
 // Platz am Kammerboden in Welt-Pixeln: Abstand nebeneinander und Höhe beim Stapeln
 const ITEM_W = { egg: 2, larva: 4, cocoon: 4, leaf: 3, petal: 3, seed: 3, meat: 3, crumb: 2, shell: 3, corpse: 4 };
@@ -40,7 +41,9 @@ const ROLE_FALLBACK = {
   waste: ['waste'],   // ohne Abfallkammer kommt Abfall nach draußen auf den Abfallhaufen
 };
 
-const colony = {
+// Daten einer Kolonie. `colony` ist immer die Kolonie, die gerade dran ist (siehe kolonien.js).
+function neueKolonieDaten(art = 'waldameise') {
+  return {
   food: [],      // Futterstücke {kind, x, y, room, lvl, by, claim}
   brood: [],     // Brut {kind: egg/larva/cocoon, x, y, room, lvl, age, fed, lastFed, by, claim, feeder, ph}
   sources: [],   // Futterpflanzen an der Oberfläche {x, kind, amount, max}
@@ -51,7 +54,7 @@ const colony = {
   waste: [],     // Abfall {kind: crumb/shell, x, y, room, lvl, by, claim, dumped, age}
   prey: [],      // tote Insekten {x, y, kind, need, portions, carriers, moving, wait}
   preyTimer: 60,
-  art: 'waldameise',   // welche Ameisen-Art diese Kolonie ist (siehe arten.js)
+  art,           // welche Ameisen-Art diese Kolonie ist (siehe arten.js)
   dumpX: 0,      // Abfallhaufen draußen
   foodCap: 0,    // so viel Futter passt in die Vorratskammern (alle 5 s neu berechnet)
   capTimer: 0,
@@ -59,7 +62,9 @@ const colony = {
   moveQueen: false,   // die Königin zieht gerade in eine neue Königskammer um
   jobs: {},      // wie viele Ameisen gerade welche Aufgabe haben (wird mitgezählt statt jedes Mal neu)
   queen: null,   // die Königin (wird einmal pro Schritt gesucht)
-};
+  };
+}
+let colony = neueKolonieDaten('waldameise');
 
 function resetColony() {
   colony.food = [];
@@ -78,6 +83,7 @@ function resetColony() {
   colony.capTimer = 0;
   colony.buryCheck = 0;
   colony.dumpX = Math.round(world.entranceX + (Math.random() < 0.5 ? -1 : 1) * rand(60, 90));
+  if (colony.dumpX < world.xMin + 4 || colony.dumpX > world.xMax - 4) colony.dumpX = 2 * world.entranceX - colony.dumpX;   // im eigenen Gebiet
   for (let k = 0; k < 5; k++) addSource();
   resetEnemies();
 }
@@ -86,7 +92,7 @@ function addSource() {
   const ex = world.entranceX;
   for (let k = 0; k < 12; k++) {
     const x = Math.round(ex + (Math.random() < 0.5 ? -1 : 1) * rand(50, 200));
-    if (x < 6 || x >= W - 6 || colony.sources.some(s => Math.abs(s.x - x) < 14)) continue;
+    if (x < world.xMin + 3 || x >= world.xMax - 3 || colony.sources.some(s => Math.abs(s.x - x) < 14)) continue;
     // nur Pflanzen, die man zeichnen kann (eingebaut oder mit eigenen Bildern)
     const arten = Object.keys(PFLANZEN).filter(k => PFLANZEN[k].eingebaut || hatPflanzenBilder(k));
     const kind = arten[randInt(0, arten.length - 1)], m = PFLANZEN[kind].menge || [6, 14];
@@ -160,7 +166,7 @@ function addPrey() {
   const ex = world.entranceX;
   for (let k = 0; k < 10; k++) {
     const x = Math.round(ex + (Math.random() < 0.5 ? -1 : 1) * rand(45, 180));
-    if (x < 8 || x >= W - 8 || colony.prey.some(p => Math.abs(p.x - x) < 20)) continue;
+    if (x < world.xMin + 5 || x >= world.xMax - 5 || colony.prey.some(p => Math.abs(p.x - x) < 20)) continue;
     const kind = Math.random() < 0.6 ? 'beetle' : 'grasshopper';
     colony.prey.push({ x, y: columnTop(x) - 1, kind, need: PREY[kind].need, portions: PREY[kind].portions, carriers: [], moving: false, wait: 0 });
     return;
@@ -471,7 +477,7 @@ function updateColony(dt) {
       colony.layTimer = LAY_GAP * rand(0.8, 1.2);
       // Nur so viel Brut, wie die Kolonie ernähren kann: ist der Vorrat unter 40 %, legt sie keine Eier
       const enoughFood = !colony.foodCap || foodCount() >= colony.foodCap * 0.4;
-      if (colony.queenFood > 0.5 && enoughFood && colony.brood.length < 6 + ants.length * 0.5 && ants.length < MAX_ANTS) {
+      if (colony.queenFood > 0.5 && enoughFood && colony.brood.length < 6 + ants.length * 0.5 && ants.length < maxAnts()) {
         colony.queenFood -= 0.25;
         const egg = { kind: 'egg', caste: chooseCaste(), age: 0, fed: 0, lastFed: -999, by: null, claim: null, feeder: null, ph: Math.random() * 8 };
         colony.brood.push(egg);
@@ -491,7 +497,7 @@ function updateColony(dt) {
     } else if (b.kind === 'cocoon' && b.age >= COCOON_TIME && !b.claim) {
       colony.brood.splice(k, 1);
       const by = Math.round(b.y);
-      if (world.cells[idx(b.x, by)] === AIR && ants.length < MAX_ANTS) ants.push(createAnt(b.x, by, b.caste || 'worker', colony.art));
+      if (world.cells[idx(b.x, by)] === AIR && ants.length < maxAnts()) ants.push(createAnt(b.x, by, b.caste || 'worker', colony.art));
       makeWaste('shell', b.x, by);
     }
   }

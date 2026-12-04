@@ -5,6 +5,7 @@
 //
 // Neue Art = neuer Eintrag. Felder:
 //   name     Anzeigename
+//   kurz     Mehrzahl für die Anzeige oben links (z. B. 'Feuerameisen')
 //   woerter  Suchwörter: Kommt eins davon im Datei- oder Ordnernamen vor, gehört das Bild zu dieser Art
 //   groesse  Größe im Vergleich zur Waldameise (1 = gleich groß)
 //   farben   Ersatzfarben für die eingebaute Ameise (front = Kopf+Brust, body = Hinterleib, leg = Beine)
@@ -15,33 +16,41 @@
 //              schaut  'rechts' oder 'links' – in welche Richtung die Ameise auf dem Bild läuft
 //              maul    wo getragenes Futter sitzt, [Anteil der Breite, Anteil der Höhe]
 //              kasten  eigene Werte je Sorte, z. B. { queen: { breite: 12 } }
+//   huegel   'erde' = Hügel aus Erdkrümeln (sonst Kiefernnadeln wie bei der Waldameise)
 //   info     kurzer Text (für später: Infotafel in der Open World)
 const ARTEN = {
   waldameise: {
     name: 'Rote Waldameise',
+    kurz: 'Waldameisen',
     woerter: ['waldameise', 'formica', 'rufa', 'woodant'],
     groesse: 1,
     info: 'Baut Hügel aus Kiefernnadeln, lebt in großen Kolonien im Wald.',
   },
   feuerameise: {
     name: 'Feuerameise',
+    kurz: 'Feuerameisen',
     woerter: ['feuerameise', 'feuer', 'fireant', 'fire', 'solenopsis', 'invicta'],
     groesse: 0.75,
+    huegel: 'erde',   // Hügel aus Erdkrümeln statt Kiefernnadeln
     farben: { front: [178, 86, 40], frontShine: [222, 136, 84], body: [92, 36, 22], shine: [150, 80, 56], leg: [130, 60, 34], far: [166, 96, 64] },
     info: 'Klein, rotbraun, sticht schmerzhaft. Baut Erdhügel ohne Nadeln.',
   },
   honigameise: {
     name: 'Honigameise',
+    kurz: 'Honigameisen',
     woerter: ['honigameise', 'honig', 'honeypot', 'honey', 'myrmecocystus'],
     groesse: 0.95,
+    huegel: 'erde',
     farben: { front: [196, 138, 70], frontShine: [232, 186, 118], body: [214, 150, 40], shine: [250, 214, 120], leg: [150, 100, 52], far: [186, 140, 90] },
     form: { gW: 1.05 },
     info: 'Manche Arbeiterinnen speichern Honig im Hinterleib und werden zu lebenden Vorratsfässern.',
   },
   bullet: {
     name: 'Bullet-Ameise (Paraponera)',
+    kurz: 'Bullet-Ameisen',
     woerter: ['bulletameise', 'bullet', 'paraponera', 'clavata', 'riesenameise', 'patronenameise'],
     groesse: 1.8,
+    huegel: 'erde',
     farben: { front: [74, 34, 22], frontShine: [128, 74, 52], body: [44, 22, 16], shine: [104, 66, 50], leg: [70, 36, 24], far: [112, 72, 54] },
     info: 'Riesig, schwarzrot, hat den schmerzhaftesten Stich aller Insekten.',
   },

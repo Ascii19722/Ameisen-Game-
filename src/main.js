@@ -33,6 +33,12 @@ function clampCam() {
 function resetCam() {
   cam.zoom = canvas.width / 320;           // Start: Ausschnitt wie früher, Eingang und Nest im Blick
   cam.x = world.entranceX;
+  if (kolonien.length > 1) {               // mehrere Kolonien: alle Eingänge im Blick
+    const xs = kolonien.map(k => k.nest.entranceX);
+    const a = Math.min(...xs), b = Math.max(...xs);
+    cam.x = (a + b) / 2;
+    cam.zoom = canvas.width / (b - a + 140);
+  }
   cam.y = SURFACE_Y + 30;
   clampCam();
 }
@@ -88,10 +94,13 @@ function moveCam(dt) {
 }
 
 function step(dt) {
-  updatePlan(dt);
-  updateAnts(dt);
-  updateColony(dt);
-  updateEnemies(dt);
+  world.time += dt;
+  fuerJedeKolonie(() => {   // jede Kolonie macht ihren Schritt
+    updatePlan(dt);
+    updateAnts(dt);
+    updateColony(dt);
+    updateEnemies(dt);
+  });
   updateSky(dt);
 }
 
@@ -109,10 +118,16 @@ function roundRect(x, y, w, h, r) {
 function drawHud() {
   const u = canvas.height / 1080;   // Maßstab: bei Full-HD 1
   const x = Math.round(24 * u), y = Math.round(24 * u);
-  const big = `${ants.length} AMEISEN · ${broodCount()} BRUT · ${foodCount()} FUTTER`;
+  const big = `${alleZaehlen(() => ants.length)} AMEISEN · ${alleZaehlen(broodCount)} BRUT · ${alleZaehlen(foodCount)} FUTTER`;
   ctx.font = `700 ${Math.round(26 * u)}px system-ui, sans-serif`;
-  const nS = ants.filter(a => a.caste === 'soldier').length, nP = ants.filter(a => a.caste === 'nurse').length;
-  const small = `KOLONIE · ${nS} SOLDATINNEN · ${nP} PFLEGERINNEN${enemies.length ? ' · ANGRIFF!' : ''}`;
+  // Kleine Zeile: jede Kolonie mit ihrer Art und Größe
+  const teile = [];
+  let angriff = false;
+  fuerJedeKolonie(() => {
+    teile.push(`${ants.length} ${(ARTEN[colony.art] ? ARTEN[colony.art].kurz || ARTEN[colony.art].name : colony.art).toUpperCase()}`);
+    if (enemies.length) angriff = true;
+  });
+  const small = `${teile.join(' · ')}${angriff ? ' · ANGRIFF!' : ''}`;
   const clock = `Tag ${sky.day} · ${clockText()}${paused ? ' · Pause' : ''}${speed > 1 ? ' · ' + speed + '×' : ''}`;
   const bigW = ctx.measureText(big).width;
   ctx.font = `600 ${Math.round(15 * u)}px system-ui, sans-serif`;
@@ -144,12 +159,12 @@ function drawHud() {
   ctx.fillStyle = 'rgba(120, 100, 80, 0.25)';
   ctx.fillRect(bx, by, bw, bh);
   ctx.fillStyle = '#b5704a';
-  ctx.fillRect(bx, by, bw * nestPercent() / 100, bh);
+  ctx.fillRect(bx, by, bw * alleZaehlen(nestPercent) / Math.max(1, kolonien.length) / 100, bh);
 
   // Tastenhilfe klein unten links
   ctx.font = `${Math.round(13 * u)}px system-ui, sans-serif`;
   ctx.fillStyle = 'rgba(60, 45, 35, 0.6)';
-  ctx.fillText('Mausrad/+−: Zoom · Ziehen/Pfeile/WASD: verschieben · 0: zurück · N: neue Kolonie · Leertaste: Pause · 1–5: Tempo · F: Vollbild · I: Leistung',
+  ctx.fillText('Mausrad/+−: Zoom · Ziehen/Pfeile/WASD: verschieben · 0: zurück · N: neue Welt · Leertaste: Pause · 1–5: Tempo · F: Vollbild · I: Leistung',
     16 * u, canvas.height - 14 * u);
 }
 
@@ -157,7 +172,7 @@ function drawHud() {
 const perf = { show: false, fps: 60, sim: 0, draw: 0 };
 function drawPerf() {
   const u = canvas.height / 1080;
-  const text = `${Math.round(perf.fps)} Bilder/s · Rechnen ${perf.sim.toFixed(1)} ms · Zeichnen ${perf.draw.toFixed(1)} ms · ${ants.length} Ameisen`;
+  const text = `${Math.round(perf.fps)} Bilder/s · Rechnen ${perf.sim.toFixed(1)} ms · Zeichnen ${perf.draw.toFixed(1)} ms · ${alleZaehlen(() => ants.length)} Ameisen`;
   ctx.font = `600 ${Math.round(15 * u)}px system-ui, sans-serif`;
   const w = ctx.measureText(text).width + 24 * u;
   ctx.fillStyle = 'rgba(240, 233, 220, 0.94)';
@@ -193,7 +208,7 @@ function frame(now) {
 
 // Neue Kolonie nur nach Rückfrage – das alte Nest ist danach weg
 function askNewColony() {
-  if (!confirm('Neue Kolonie starten? Das jetzige Nest geht dabei verloren.')) return;
+  if (!confirm('Neue Welt starten? Die jetzigen Nester gehen dabei verloren.')) return;
   newColony();
   resetCam();
 }
@@ -225,11 +240,8 @@ document.getElementById('bilder').addEventListener('click', () => { saveGame(); 
 document.getElementById('neu').addEventListener('click', e => { e.currentTarget.blur(); askNewColony(); });
 
 // Start: gespeicherte Kolonie laden, sonst eine neue gründen
-generateWorld();
-resetColony();
 generateSky();
-spawnAnts();
-loadGame();
+if (!loadGame()) newColony();
 resetCam();
 setInterval(saveGame, 20000);
 window.addEventListener('beforeunload', saveGame);
@@ -237,4 +249,4 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveG
 requestAnimationFrame(frame);
 
 // Für Tests in der Konsole
-window.sim = { world, ants, colony, saveGame, loadGame, newColony, sky, cam, step, render: () => render(ctx, canvas.width, canvas.height, cam), zoomAt, resetCam };
+window.sim = { world, kolonien, kolonieWechseln, get ants() { return ants; }, get colony() { return colony; }, saveGame, loadGame, newColony, sky, cam, step, render: () => render(ctx, canvas.width, canvas.height, cam), zoomAt, resetCam };

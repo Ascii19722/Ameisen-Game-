@@ -70,7 +70,20 @@ window.addEventListener('mouseup', () => { if (hinlegen.an) setTimeout(() => { c
 function melde(text) { hinlegen.meldung = text; hinlegen.meldungZeit = 2.5; }
 
 // ---------- Hinlegen ----------
+// Was man hinlegt, gehört der Kolonie, in deren Gebiet die Stelle liegt (links Waldameisen, rechts Feuerameisen)
+function kolonieBei(x) {
+  if (typeof kolonien === 'undefined' || !kolonien.length) return null;
+  return kolonien.find(k => x >= k.nest.xMin - 3 && x <= k.nest.xMax + 3)
+    || kolonien.reduce((b, k) => Math.abs(k.nest.entranceX - x) < Math.abs(b.nest.entranceX - x) ? k : b);
+}
 function legeHin(was, wx, wy) {
+  const k = kolonieBei(Math.round(wx));
+  if (!k) return legeHinEiner(was, wx, wy);
+  const vorher = aktiveKolonie;
+  kolonieWechseln(k);
+  try { return legeHinEiner(was, wx, wy); } finally { kolonieWechseln(vorher); }
+}
+function legeHinEiner(was, wx, wy) {
   const x = Math.round(wx), y = Math.round(wy);
   if (x < 6 || x >= W - 6 || y < 0 || y >= H) return melde('Zu nah am Rand');
   if (was === 'stein') return legeStein(x, y);

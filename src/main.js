@@ -194,6 +194,8 @@ function frame(now) {
   // Höchstens SIM_BUDGET ms Rechnen pro Bild: Bei sehr vielen Ameisen läuft der Zeitraffer dann etwas
   // langsamer als eingestellt, aber das Bild bleibt flüssig (statt zu ruckeln).
   const t0 = performance.now();
+  // Neues Tempo gewählt: Messung neu beginnen (sonst steht kurz „schafft 4×“, bis der Mittelwert nachkommt)
+  if (speed !== perf.lastSpeed) { perf.lastSpeed = speed; perf.realSpeed = speed; }
   if (!paused) {
     const n = Math.min(speed, 16), sub = dt * speed / n;
     let done = 0;

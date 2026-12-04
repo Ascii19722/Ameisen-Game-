@@ -263,6 +263,7 @@ function drawAnt(g, a, cam, cw, ch, now) {
     fx += (n % W - a.x) * a.t;
     fy += (((n / W) | 0) - a.y) * a.t;
   }
+  if (a.hop) fy += a.hop;   // weiches Nachgleiten nach einem Sprung (verschüttet / heruntergefallen)
   const cr = a.tx !== undefined ? a.tx : Math.cos(a.rot), sr = a.ty !== undefined ? a.ty : Math.sin(a.rot);
   // Füße auf den Boden setzen: halbe Zelle in Richtung Boden verschieben; im Kampf zappeln sie hin und her
   const jit = a.foe ? Math.sin(now / 25 + a.walk) * 0.3 : 0;

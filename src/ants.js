@@ -398,14 +398,19 @@ function orient(a, dt) {
 
 function updateAnt(a, dt) {
   // Verschüttet? Nach oben herauskrabbeln.
+  // Damit sie dabei nicht sichtbar hüpft, merkt sie sich den Sprung (a.hop) und gleitet im Bild weich nach.
+  if (a.hop) a.hop = Math.abs(a.hop) < 0.02 ? 0 : a.hop * Math.max(0, 1 - dt * 12);
   if (world.cells[idx(a.x, a.y)] !== AIR) {
+    const y0 = a.y;
     while (a.y > 0 && world.cells[idx(a.x, a.y)] !== AIR) a.y--;
+    a.hop = (a.hop || 0) + (y0 - a.y);
     a.t = 0;
     if (a.timer <= 0) replan(a);
   }
   // Nichts mehr unter den Füßen (Kammer um sie herum ausgegraben)? Dann fällt sie herunter.
   if (!isWalkable(a.x, a.y) && a.y < H - 2 && world.cells[idx(a.x, a.y + 1)] === AIR) {
     a.y++;
+    a.hop = (a.hop || 0) - 1;
     a.t = 0;
     if (a.path) replan(a);
     return;

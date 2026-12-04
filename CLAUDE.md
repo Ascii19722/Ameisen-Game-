@@ -27,6 +27,9 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 - `src/enemies.js` – Feinde (Spinne, rote Räuber-Ameisen) und Kampf
 - `src/save.js` – Speichern im Browser (localStorage), „Neue Kolonie“
 - `src/main.js` – Start, Spielschleife, Tasten, HUD
+- `src/sound.js` – Sound (Web-Audio, keine Dateien): liest nur den Spielzustand. Wind + Klangteppich, Vögel (Tag),
+  Grillen (Nacht), Krabbeln/Graben/Kampf der Ameisen im Bild (lauter beim Reinzoomen, links/rechts). Knopf 🔊 +
+  Schieber oben rechts, Taste M = stumm; Einstellung in localStorage (`ameisen-sim-sound`).
 - `src/arten.js` – Ameisen-Arten (Waldameise, Feuerameise, Honigameise, Bullet) + Suchwörter für Sorten,
   Ansichten, Animationen. `src/pflanzen.js` – Futterpflanzen (neue Pflanze = neuer Eintrag).
 - `src/bilder.js` – EIGENE BILDER (PNG, ein Bild pro Animationsschritt, aus Claude Design): erkennt Art/Sorte/

@@ -14,7 +14,7 @@ const ENEMY = {
 const ANT_HP = { worker: 3, nurse: 2, soldier: 8, queen: Infinity, raider: ENEMY.raider.hp };
 const ANT_DMG = { worker: 0.6, nurse: 0.3, soldier: 2, queen: 0 };
 
-const enemies = [];
+let enemies = [];   // Feinde der Kolonie, die gerade dran ist (siehe kolonien.js)
 let enemyTimer = 900;   // erster Besuch nach etwa drei Tagen
 
 function resetEnemies() {
@@ -30,14 +30,14 @@ function groundTop(x) {
 const onSurface = a => a.y < world.surface[a.x] + 1;
 
 function spawnEnemies() {
-  const fromLeft = Math.random() < 0.5, x = fromLeft ? 3 : W - 4;
+  const fromLeft = Math.random() < 0.5, x = fromLeft ? world.xMin : world.xMax - 1;   // vom Rand des Gebiets
   if (Math.random() < 0.4) {
     enemies.push({ type: 'spider', x, y: groundTop(x) - 1, hp: ENEMY.spider.hp, maxHp: ENEMY.spider.hp,
       state: 'come', targetX: world.entranceX + rand(-60, 60), life: 0, foe: null, walk: 0, face: fromLeft ? 1 : -1 });
   } else {
     const n = Math.min(6, 2 + Math.floor(ants.length / 40));
     for (let k = 0; k < n; k++) {
-      const rx = fromLeft ? 3 + k * 3 : W - 4 - k * 3;
+      const rx = fromLeft ? world.xMin + k * 3 : world.xMax - 1 - k * 3;
       const e = createAnt(rx, columnTop(rx) - 1, 'raider', null);
       Object.assign(e, { type: 'raider', state: 'come', speed: rand(7, 9) });
       enemies.push(e);

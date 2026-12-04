@@ -87,7 +87,12 @@ function cellColor(x, y) {
   }
 
   let col;
-  if (cell === LOOSE) {
+  if (cell === LOOSE && world.huegel[x] === 1) {
+    // Erdhügel (z. B. Feuerameise): rotbraune Erdkrümel, ein paar helle und dunkle Bröckchen
+    const ERDE = [[150, 98, 64], [158, 104, 68], [146, 94, 60], [162, 108, 72], [154, 100, 66], [142, 90, 58]];
+    const c = g < 0.06 ? [112, 70, 44] : g > 0.95 ? [190, 140, 98] : ERDE[Math.floor(g * 97) % 6];
+    col = c;
+  } else if (cell === LOOSE) {
     // Waldameisen-Hügel aus Kiefernnadeln und Zweigen: braune Stricheln in verschiedenen Tönen
     const t = ((x * 3 + y * 5) ^ (x * y)) & 7, n = (g - 0.5) * 16;
     const NEEDLE = [[132, 82, 44], [158, 104, 58], [104, 64, 36], [176, 128, 74], [120, 78, 46], [92, 58, 34], [146, 96, 52], [168, 116, 66]];
@@ -129,6 +134,9 @@ function redrawTerrain() {
 // ---------- Futterpflanzen an der Oberfläche (in Welt-Auflösung) ----------
 // Je weniger Futter übrig ist, desto kleiner/kahler wird die Pflanze.
 function drawSources(g) {
+  fuerJedeKolonie(() => drawSourcesEiner(g));
+}
+function drawSourcesEiner(g) {
   for (const s of colony.sources) {
     if (hatPflanzenBilder(s.kind) && pflanzenBild(s, 0)) continue;   // eigene Bilder werden in drawPlants gezeichnet
     const top = columnTop(s.x), f = s.amount / s.max;
@@ -239,7 +247,11 @@ function drawItems(g, cam, cw, ch, now) {
   }
 }
 
+// Alle Kolonien nacheinander zeichnen
 function drawAnts(g, cam, cw, ch) {
+  fuerJedeKolonie(() => drawAntsEiner(g, cam, cw, ch));
+}
+function drawAntsEiner(g, cam, cw, ch) {
   const s = cam.zoom;
   const k = s / SPRITE_RES;   // Sprite-Pixel → Bildschirm
   const now = performance.now();

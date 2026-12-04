@@ -2,7 +2,7 @@
 
 // Die Welt ist ein Raster aus Zellen. Eine Zelle = ein Pixel der Pixel-Art.
 // Die Kamera zeigt davon einen Ausschnitt; man kann hinein- und herauszoomen.
-const W = 480;
+const W = 800;          // breit genug für zwei Kolonien nebeneinander (siehe kolonien.js)
 const H = 420;
 const N = W * H;
 
@@ -13,7 +13,7 @@ const ROCK = 3;   // Stein, kann nicht gegraben werden
 
 const SURFACE_Y = 90;          // Höhe der Erdoberfläche (darüber Himmel und Wald)
 const TUNNEL_R = 2.2;          // Gänge sind ca. 4–5 Zellen breit
-const MAX_DUG = (H - SURFACE_Y) * W * 0.18;   // ab hier gilt das Nest als „fertig“
+const MAX_DUG = (H - SURFACE_Y) * 480 * 0.18;   // ab hier gilt ein Nest als „fertig“ (je Kolonie, wie früher bei 480 Pixeln Breite)
 
 // Bauplan: nur Neigungen, keine festen Wege (siehe CLAUDE.md)
 const PLAN = {
@@ -41,6 +41,8 @@ const world = {
   royal: null,                   // Königskammer
   entranceX: 0,
   entrances: [],                 // alle Eingänge (x-Positionen)
+  xMin: 3, xMax: W - 3,          // Gebiet der Kolonie: hier ist für sie die Welt zu Ende (siehe kolonien.js)
+  huegel: new Uint8Array(W),     // je Spalte: wie der Hügel aussieht (0 = Kiefernnadeln, 1 = Erde)
   dug: 0,
   time: 0,                       // Spielzeit in Sekunden (für aufgegebene Baustellen)
   moves: 0,                      // so oft ist die Königin schon umgezogen
@@ -106,7 +108,9 @@ function wavyLine(base, amp) {
   return a;
 }
 
-function generateWorld() {
+// Neuer Boden. Ohne `nester` wie früher: ein Nest in der Mitte, die Königin fängt gleich an.
+// Mit `nester` (x-Positionen der Eingänge) nur der Boden – die Nester legt kolonien.js an.
+function generateWorld(nester) {
   const c = world.cells;
   c.fill(AIR);
   world.tex.fill(0);
@@ -118,6 +122,9 @@ function generateWorld() {
   world.dug = 0;
   world.time = 0;
   world.moves = 0;
+  world.xMin = 3;
+  world.xMax = W - 3;
+  world.huegel.fill(0);
 
   const ground = H - SURFACE_Y;
   for (let x = 0; x < W; x++) {
@@ -130,15 +137,18 @@ function generateWorld() {
 
   for (let i = 0; i < N; i++) world.grain[i] = Math.random();
   makeTexture();
-  world.entranceX = randInt(Math.floor(W * 0.4), Math.floor(W * 0.6));
+  world.entranceX = nester ? nester[0] : randInt(Math.floor(W * 0.4), Math.floor(W * 0.6));
   world.entrances = [world.entranceX];   // weitere Eingänge kommen mit der Zeit dazu
-  makeRocks();
+  makeRocks(nester || [world.entranceX]);
   makePlates();
+  if (!nester) foundNest();
+  markAllDirty();
+}
 
-  // Eingang und erste Grabstelle: die Königin gräbt zuerst tief nach unten
+// Eingang und erste Grabstelle: die Königin gräbt zuerst tief nach unten
+function foundNest() {
   carve(world.entranceX, SURFACE_Y + 1, TUNNEL_R);
   world.tips.push(newTip(world.entranceX, SURFACE_Y + 2, Math.PI / 2 + rand(-0.25, 0.25), rand(PLAN.queenDepth[0], PLAN.queenDepth[1]) / 0.8, 'queen'));
-  markAllDirty();
 }
 
 function makeTexture() {
@@ -167,15 +177,14 @@ function makeRock(cx, cy, rx, ry, pebble) {
   }
 }
 
-function makeRocks() {
-  const ex = world.entranceX;
-  for (let k = 0; k < 16; k++) {
+function makeRocks(eingaenge) {
+  for (let k = 0; k < Math.round(16 * W / 480); k++) {
     const rx = rand(3, 9), ry = rx * rand(0.55, 0.8);
     const x = rand(0, W), y = rand(SURFACE_Y + 14, H - 4);
-    if (Math.abs(x - ex) < rx + 8 && y < SURFACE_Y + 40) continue;   // Eingang frei lassen
+    if (eingaenge.some(ex => Math.abs(x - ex) < rx + 8) && y < SURFACE_Y + 40) continue;   // Eingang frei lassen
     makeRock(x, y, rx, ry, false);
   }
-  for (let k = 0; k < 90; k++) makeRock(rand(0, W), rand(SURFACE_Y + 6, H - 2), rand(1, 2.4), rand(0.8, 1.6), true);
+  for (let k = 0; k < Math.round(90 * W / 480); k++) makeRock(rand(0, W), rand(SURFACE_Y + 6, H - 2), rand(1, 2.4), rand(0.8, 1.6), true);
 }
 
 // Steinplatten an den Grenzen zwischen den Bodenschichten. Sie haben ein paar Lücken – wo, wissen
@@ -183,7 +192,7 @@ function makeRocks() {
 function makePlates() {
   for (const l of [1, 2]) {
     const gaps = [];
-    const n = randInt(2, 4);
+    const n = randInt(2, 4) * Math.round(W / 480);
     for (let k = 0; k < n; k++) gaps.push([rand(20, W - 20), rand(5, 9)]);
     let thick = 2;
     for (let x = 0; x < W; x++) {
@@ -224,7 +233,7 @@ function newTip(x, y, dir, max, kind) {
 // Weltrand und Steine: werden erst bemerkt, wenn die Ameise dagegen stößt (kein Röntgenblick)
 function blockedAt(x, y, up = false) {
   const xi = Math.round(x), yi = Math.round(y);
-  return xi < 3 || xi >= W - 3 || (yi < SURFACE_Y && !up) || yi >= H - 3 || world.cells[idx(xi, yi)] === ROCK;
+  return xi < world.xMin || xi >= world.xMax || (yi < SURFACE_Y && !up) || yi >= H - 3 || world.cells[idx(xi, yi)] === ROCK;
 }
 
 // Bekannte Gänge (die Ameisen laufen darin herum und kennen sie)
@@ -383,7 +392,7 @@ function chamberSpace(cx, cy, ax, ay) {
   const [rw, rh] = PLAN.room;
   for (let y = Math.floor(cy - rh); y <= cy + 3; y++) {
     for (let x = Math.floor(cx - rw / 2); x <= cx + rw / 2; x++) {
-      if (x < 2 || y < SURFACE_Y + 4 || x >= W - 2 || y >= H - 2) return false;
+      if (x < world.xMin || y < SURFACE_Y + 4 || x >= world.xMax || y >= H - 2) return false;
       // der eigene Zugangsgang (hinter dem Eingang der Kammer) zählt nicht
       const d = Math.hypot(x - ax, y - ay), behind = (x - ax) * (cx - ax) + (y - ay) * (cy - ay) < 0;
       if (d < 7 || (behind && d < 15)) continue;
@@ -463,7 +472,6 @@ const nearRoyal = p => world.royal && Math.hypot(p[0] - world.royal.cx, (p[1] - 
 
 // Neue Grabstellen nach dem Bauplan: erst tief, dann (mit größerem Nest) in die Breite
 function updatePlan(dt) {
-  world.time += dt;
   // Baustellen, an denen lange nichts mehr weitergeht (Stein, Weltrand, unerreichbar), werden aufgegeben
   for (const t of world.tips.slice()) {
     if (t.touched === undefined) t.touched = world.time;
@@ -494,7 +502,7 @@ function updatePlan(dt) {
       let free = true;
       for (let dd = 6; dd <= PLAN.spread + 8; dd += 2) {
         const qx = Math.round(p[0] + Math.cos(dir) * dd), qy = Math.round(p[1] + Math.sin(dir) * dd);
-        if (qx < 3 || qy < SURFACE_Y + 4 || qx >= W - 3 || qy >= H - 3 || knownTunnel(qx, qy)) { free = false; break; }
+        if (qx < world.xMin || qy < SURFACE_Y + 4 || qx >= world.xMax || qy >= H - 3 || knownTunnel(qx, qy)) { free = false; break; }
       }
       if (free) {
         world.branchStarts.push(p);

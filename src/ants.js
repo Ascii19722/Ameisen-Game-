@@ -1,7 +1,7 @@
 'use strict';
 
 const WORKER_COUNT = 30;
-const ants = [];
+let ants = [];   // Ameisen der Kolonie, die gerade dran ist (siehe kolonien.js)
 
 // ---------- Wegfindung (Breitensuche auf dem Raster) ----------
 // Ameisen laufen an Böden, Wänden und Decken entlang, nie frei durch die Luft.

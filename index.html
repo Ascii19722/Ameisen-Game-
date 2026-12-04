@@ -21,6 +21,11 @@
       border: 2px solid rgba(120, 100, 80, 0.35); background: rgba(240, 233, 220, 0.94); color: #3e3128; font: 700 14px system-ui, sans-serif; }
     #warpBox input { width: 120px; accent-color: #b5704a; }
     #warpBox b { min-width: 42px; text-align: right; }
+    /* Ton: Knopf (stumm/an) + Lautstärke-Schieber */
+    #tonBox { display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px; border-radius: 10px;
+      border: 2px solid rgba(120, 100, 80, 0.35); background: rgba(240, 233, 220, 0.94); }
+    #knoepfe #tonBox button { padding: 6px 8px; border: none; background: none; font-size: 18px; }
+    #tonBox input { width: 90px; accent-color: #b5704a; }
     #tempo button.an { background: #b5704a; color: #fff6ea; border-color: #8a5236; }
   </style>
 </head>
@@ -30,6 +35,7 @@
     <button id="bilder" title="Eigene Bilder prüfen">BILDER</button>
     <button id="editor" title="Nest selbst malen">BAU-EDITOR</button>
     <button id="neu" title="Taste N">NEUE KOLONIE</button>
+    <span id="tonBox"><button id="ton" title="Ton aus (Taste M)">🔊</button><input id="lautstaerke" type="range" min="0" max="100" value="60" title="Lautstärke"></span>
   </div>
   <div id="tempo">
     <button data-s="0" title="Leertaste">❚❚</button>
@@ -53,5 +59,6 @@
   <script src="src/render.js"></script>
   <script src="src/save.js"></script>
   <script src="src/main.js"></script>
+  <script src="src/sound.js"></script>
 </body>
 </html>

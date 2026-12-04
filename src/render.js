@@ -185,6 +185,28 @@ const itemScale = it => {
 
 // Eigenes Bild zeichnen: verkleinert mit Glättung (sieht bei großen Zeichnungen besser aus),
 // vergrößert ohne (bleibt Pixel-Art)
+// Ameisen-Bilder glatt drehen: Das kleine Pixelbild wird einmal mit harten Kanten 8-mal vergrößert und
+// dann weich gedreht und verkleinert. So bleiben die Pixel als Pixel erkennbar, aber schräge Ameisen
+// sehen nicht mehr zerhackt aus und gleiten ohne Pixel-Zittern über den Boden.
+function grossesBild(img, f) {
+  if (img._gross) return img._gross;
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  if (!w || !h) return img;
+  const c = document.createElement('canvas');
+  c.width = w * f; c.height = h * f;
+  const cg = c.getContext('2d');
+  cg.imageSmoothingEnabled = false;
+  cg.drawImage(img, 0, 0, c.width, c.height);
+  img._gross = c;
+  return c;
+}
+function drawSmooth(g, img, x, y, w, h) {
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, x, y, w, h);
+  g.imageSmoothingEnabled = false;
+}
+
 function drawPicture(g, img, x, y, w, h) {
   g.imageSmoothingEnabled = w < img.naturalWidth;
   g.drawImage(img, x, y, w, h);
@@ -208,7 +230,7 @@ function drawPlants(g, cam, cw, ch, now) {
 function drawAntPicture(g, b, s) {
   const m = b.masse, w = m.breite * s, h = w * b.img.naturalHeight / b.img.naturalWidth;
   if (m.schaut === 'links') g.scale(-1, 1);
-  drawPicture(g, b.img, -w / 2, -h * m.boden, w, h);
+  drawSmooth(g, grossesBild(b.img, 8), -w / 2, -h * m.boden, w, h);
   return [(m.maul[0] - 0.5) * w, (m.maul[1] - m.boden) * h];   // gilt im (evtl. gespiegelten) Bild
 }
 
@@ -236,8 +258,15 @@ function drawItems(g, cam, cw, ch, now) {
   }
 }
 
+// Echte Zeit seit dem letzten Bild (nicht Spielzeit): Drehen und Umdrehen im Bild laufen damit auch im
+// Zeitraffer ruhig und weich, statt mehrmals pro Sekunde hin- und herzuflackern.
+let bildDt = 1 / 60, letztesBild = 0;
+
 // Alle Kolonien nacheinander zeichnen
 function drawAnts(g, cam, cw, ch) {
+  const jetzt = performance.now();
+  bildDt = letztesBild ? Math.min(0.1, (jetzt - letztesBild) / 1000) : 1 / 60;
+  letztesBild = jetzt;
   fuerJedeKolonie(() => drawAntsEiner(g, cam, cw, ch));
 }
 function drawAntsEiner(g, cam, cw, ch) {
@@ -264,14 +293,24 @@ function drawAnt(g, a, cam, cw, ch, now) {
     fy += (((n / W) | 0) - a.y) * a.t;
   }
   if (a.hop) fy += a.hop;   // weiches Nachgleiten nach einem Sprung (verschüttet / heruntergefallen)
-  const cr = a.tx !== undefined ? a.tx : Math.cos(a.rot), sr = a.ty !== undefined ? a.ty : Math.sin(a.rot);
+  // Bild-Drehung (a.vr) folgt der gerechneten Drehung weich; Blickrichtung (a.vf) wechselt erst, wenn die
+  // Ameise wirklich eine Weile andersherum läuft
+  const rechenWinkel = a.tx !== undefined ? Math.atan2(a.ty, a.tx) : a.rot;
+  if (a.vr === undefined) { a.vr = rechenWinkel; a.vf = a.face; a.vfZeit = 0; a.vdreh = 0; }
+  a.vr += angleTo(a.vr, rechenWinkel) * Math.min(1, bildDt * 14);
+  if (a.face !== a.vf) {
+    a.vfZeit += bildDt;
+    if (a.vfZeit > 0.15) { a.vf = a.face; a.vfZeit = 0; a.vdreh = 0.2; }
+  } else a.vfZeit = 0;
+  if (a.vdreh > 0) a.vdreh = Math.max(0, a.vdreh - bildDt);
+  const cr = Math.cos(a.vr), sr = Math.sin(a.vr);
   // Füße auf den Boden setzen: halbe Zelle in Richtung Boden verschieben; im Kampf zappeln sie hin und her
   const jit = a.foe ? Math.sin(now / 25 + a.walk) * 0.3 : 0;
   const sx = (fx + 0.5 - sr * 0.5 + jit - cam.x) * s + cw / 2, sy = (fy + 0.5 + cr * 0.5 - cam.y) * s + ch / 2;
   if (sx < -60 || sy < -60 || sx > cw + 60 || sy > ch + 60) return;
   // Beim Umdrehen wird der Körper kurz schmal (dreht sich zu uns und wieder weg)
-  const squash = a.turn > 0 ? Math.max(0.15, Math.abs(a.turn / 0.2 * 2 - 1)) : 1;
-  const f = a.face * squash;
+  const squash = a.vdreh > 0 ? Math.max(0.15, Math.abs(a.vdreh / 0.2 * 2 - 1)) : 1;
+  const f = a.vf * squash;
   g.setTransform(cr * f, sr * f, -sr, cr, sx, sy);
   const pic = a.art && ameisenBild(a, now);
   let mx, my;   // Maul: hier sitzt, was sie trägt
@@ -280,7 +319,9 @@ function drawAnt(g, a, cam, cw, ch, now) {
   } else {
     const img = spritesFor(a.art, a.caste)[a.carry ? 1 : 0][Math.floor(a.walk) % WALK_FRAMES];
     const size = img.width * k;
-    blit(g, img, -size / 2, -Math.round(img.width * 0.62) * k, size, size);
+    // Nah dran (und ohne Nacht-Tönung des Atlas) glatt gedreht wie die eigenen Bilder, sonst schnell aus dem Atlas
+    if (k > 1.5 && !spriteTint) drawSmooth(g, grossesBild(img, 4), -size / 2, -Math.round(img.width * 0.62) * k, size, size);
+    else blit(g, img, -size / 2, -Math.round(img.width * 0.62) * k, size, size);
     const u = SPRITE_RES * casteLook(a.art, a.caste).size * k;
     mx = 1.75 * u; my = -0.8 * u;
   }

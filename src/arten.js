@@ -25,13 +25,14 @@ const ARTEN = {
     woerter: ['waldameise', 'formica', 'rufa', 'woodant'],
     groesse: 1,
     // Bilder aus Claude Design (Artefakt „Ameisen: Rote Waldameise“), Ordner bilder/Waldameise.
-    // Alle Sorten: 0,4 Welt-Pixel pro Bild-Pixel, damit die Größen zueinander passen (Bilder 21, 14 bzw. 25 Pixel breit).
+    // Alle Sorten: 4/15 Welt-Pixel pro Bild-Pixel, damit die Größen zueinander passen (Bilder 21, 14 bzw. 25 Pixel breit).
+    // So groß, dass eine Arbeiterin in einen Gang passt (vorher 0,4 – da waren sie breiter als die Gänge).
     bild: {
-      breite: 8.4, boden: 1, schaut: 'rechts', maul: [0.74, 0.62],
+      breite: 5.6, boden: 1, schaut: 'rechts', maul: [0.74, 0.62],
       kasten: {
-        soldier: { breite: 8.4, maul: [0.79, 0.61] },
-        nurse: { breite: 5.6, maul: [0.82, 0.7] },
-        queen: { breite: 10, maul: [0.74, 0.6] },
+        soldier: { breite: 5.6, maul: [0.79, 0.61] },
+        nurse: { breite: 3.73, maul: [0.82, 0.7] },
+        queen: { breite: 6.67, maul: [0.74, 0.6] },
       },
     },
     info: 'Baut Hügel aus Kiefernnadeln, lebt in großen Kolonien im Wald.',

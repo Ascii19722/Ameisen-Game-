@@ -149,7 +149,7 @@ function drawHud() {
   // Tastenhilfe klein unten links
   ctx.font = `${Math.round(13 * u)}px system-ui, sans-serif`;
   ctx.fillStyle = 'rgba(60, 45, 35, 0.6)';
-  ctx.fillText('Mausrad/+−: Zoom · Ziehen/Pfeile/WASD: verschieben · 0: zurück · N: neue Kolonie · Leertaste: Pause · 1–5: Tempo · F: Vollbild · I: Leistung',
+  ctx.fillText('Mausrad/+−: Zoom · Ziehen/Pfeile/WASD: verschieben · 0: zurück · N: neue Kolonie · Leertaste: Pause · 1–5: Tempo · F: Vollbild · I: Leistung · H: Hinlegen',
     16 * u, canvas.height - 14 * u);
 }
 
@@ -183,6 +183,7 @@ function frame(now) {
   moveCam(dt);
   render(ctx, canvas.width, canvas.height, cam);
   drawHud();
+  if (typeof drawHinlegen === 'function') drawHinlegen(dt);
   if (perf.show) drawPerf();
   updateTempoButtons();
   const t2 = performance.now();

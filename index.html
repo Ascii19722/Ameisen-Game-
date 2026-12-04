@@ -22,6 +22,16 @@
     #warpBox input { width: 120px; accent-color: #b5704a; }
     #warpBox b { min-width: 42px; text-align: right; }
     #tempo button.an { background: #b5704a; color: #fff6ea; border-color: #8a5236; }
+    #knoepfe button.an { background: #b5704a; color: #fff6ea; border-color: #8a5236; }
+    /* Hinlege-Modus: Leiste unten, nur sichtbar wenn eingeschaltet */
+    #hinlegeLeiste { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); display: none; gap: 8px;
+      padding: 8px; border-radius: 12px; border: 2px solid rgba(120, 100, 80, 0.35); background: rgba(240, 233, 220, 0.94); }
+    #hinlegeLeiste button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 10px;
+      border-radius: 8px; border: 2px solid transparent; background: transparent; color: #3e3128;
+      font: 700 12px system-ui, sans-serif; cursor: pointer; }
+    #hinlegeLeiste button span { font-size: 26px; line-height: 1; }
+    #hinlegeLeiste button:hover { background: rgba(250, 244, 232, 0.98); }
+    #hinlegeLeiste button.an { background: #b5704a; color: #fff6ea; border-color: #8a5236; }
   </style>
 </head>
 <body>
@@ -29,6 +39,7 @@
   <div id="knoepfe">
     <button id="bilder" title="Eigene Bilder prüfen">BILDER</button>
     <button id="editor" title="Nest selbst malen">BAU-EDITOR</button>
+    <button id="hinlegen" title="Taste H – Dinge hinlegen (Futter, Steine …)">HINLEGEN</button>
     <button id="neu" title="Taste N">NEUE KOLONIE</button>
   </div>
   <div id="tempo">
@@ -40,6 +51,7 @@
     <button data-s="16" title="Taste 5">16×</button>
     <span id="warpBox"><input id="warp" type="range" min="1" max="100" value="1" title="Zeitraffer bis 100×"><b id="warpText">1×</b></span>
   </div>
+  <div id="hinlegeLeiste"></div>
   <script src="src/world.js"></script>
   <script src="src/arten.js"></script>
   <script src="src/pflanzen.js"></script>
@@ -53,5 +65,6 @@
   <script src="src/render.js"></script>
   <script src="src/save.js"></script>
   <script src="src/main.js"></script>
+  <script src="src/hinlegen.js"></script>
 </body>
 </html>

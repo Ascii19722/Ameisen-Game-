@@ -1,0 +1,15 @@
+Woher diese Bilder kommen
+=========================
+Alle aus Claude Design, Artefakt „Ameisen: Rote Waldameise“ (Sammys gewählte Entwürfe).
+Die Streifen wurden in Einzelbilder zerlegt, auf 1 Bild-Pixel = 1 Pixel verkleinert und je Sorte
+auf eine gleich große Leinwand gesetzt (Füße unten, Hinterleib links, schaut nach rechts).
+
+  Arbeiterin  = Rw-A15   Laufen (laufen12_boden), Stehen (ruhe_fuehler), Graben (graben_seitlich),
+                         Kämpfen (angriff_biss), Tot (letztes Bild von „tod“, auf dem Rücken)
+  Soldatin    = Rw-S13   Laufen (laufen12_boden), Stehen (wache), Kämpfen (angriff_biss), Tot (tod)
+  Pflegerin   = Rw-P08   Laufen (laufen12_boden)
+  Königin     = Rw-Q04   Laufen (laufen12_boden), Stehen (liegt_eier_legen)
+
+Tragen: absichtlich KEIN eigenes Bild – das Spiel zeichnet das getragene Ding selbst ans Maul
+(die Design-Bilder „traegt_…“ haben das Futter schon eingemalt, dann wäre es doppelt).
+Größe/Maul: src/arten.js → waldameise.bild

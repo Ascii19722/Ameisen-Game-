@@ -1,4 +1,4 @@
-# Handoff: Ameisen-Sim (Pixel-Art-Ameisenkolonie im Querschnitt)
+# Handoff: Ameisenreich (Pixel-Art-Ameisenkolonie im Querschnitt)
 _Stand: 2026-12-05 · Arbeitszweig ist jetzt `main` (früher `claude/new-session-n7qdgx`) · letzter Code-Commit `3bc4fa9`_
 
 ## Ziel
@@ -12,7 +12,7 @@ Großes Ausbau-Ziel des Nutzers: **Open World mit mehreren Kolonien verschiedene
 ## Aktueller Stand
 - Der Nutzer arbeitet ab jetzt lokal auf seinem Windows-Desktop mit der Claude-Code-Desktop-App im Ordner
   `Desktop\Ameisen-Game` (Git-Klon, angelegt von `Ameisen-Game auf Desktop holen.bat`). Weiter auf dem Zweig
-  `main` committen und pushen (oder per PR nach main) – genau diesen Zweig lädt seine `Ameisen-Sim aktualisieren.bat`.
+  `main` committen und pushen (oder per PR nach main) – genau diesen Zweig lädt seine `Ameisenreich aktualisieren.bat`.
   (`claude/loving-clarke-blnrn1` ist eine alte Cloud-Arbeitskopie mit identischem Stand, nicht mehr benutzen.)
 - Spiel läuft fehlerfrei (Playwright-Test 2026-10-03: 60 min Spielzeit, Speichern/Laden, Neue Kolonie, Bau-Editor,
   Bilder-Prüfer – keine Konsolenfehler). Arbeitsbaum sauber.
@@ -46,8 +46,8 @@ Großes Ausbau-Ziel des Nutzers: **Open World mit mehreren Kolonien verschiedene
 - `src/bilder.js` – `bildErkennen(datei)` (Name → Art/Sorte/Ansicht/Animation/Nr.), `bilderLaden()`, `ameisenBild`, `pflanzenBild`.
 - `tools/bilder-pruefer.html` – zeigt gefundene PNGs, Erkennung, Animationen, Regler für `breite`/`boden`/`hoehe`.
 - `bilder/` – Bilder für die Browser-Version + `bilder/liste.js` (von `Bilderliste erstellen.bat`), `bilder/LIESMICH.txt` = Namensregeln.
-- `Ameisen-Sim aktualisieren.bat` – beim Nutzer auf dem Desktop: lädt Zweig `main` als ZIP,
-  ersetzt `%LOCALAPPDATA%\Ameisen-Sim\resources\app`, aktualisiert sich jetzt selbst. Spielstand bleibt.
+- `Ameisenreich aktualisieren.bat` – beim Nutzer auf dem Desktop: lädt Zweig `main` als ZIP,
+  ersetzt `%LOCALAPPDATA%\Ameisenreich\resources\app`, aktualisiert sich jetzt selbst. Spielstand bleibt.
 - `Ameisen-Game auf Desktop holen.bat` – klont das Projekt nach `Desktop\Ameisen-Game` (installiert Git per winget, falls nötig).
 - Starten: `index.html` im Browser öffnen. Kein Build, kein npm.
 - Testen: keine Testsuite. Bewährt: Playwright mit `file:///…/index.html`, dann in `page.evaluate` z. B.
@@ -82,13 +82,13 @@ Großes Ausbau-Ziel des Nutzers: **Open World mit mehreren Kolonien verschiedene
 2. Wartet auf den Nutzer: seine PNGs in `Bilder\Ameisen-Game` legen, im Spiel „BILDER“ öffnen. Nicht erkannte Namen
    → passende Suchwörter in `src/arten.js` / `src/pflanzen.js` ergänzen; Werte von den Reglern in `ARTEN[art].bild`
    bzw. `PFLANZEN[art].hoehe` eintragen; neue Pflanzen als Eintrag in `PFLANZEN`.
-3. Echten Electron-Start prüfen (Nutzer: „Ameisen-Sim aktualisieren“ doppelklicken, dann BILDER-Knopf: erscheint
+3. Echten Electron-Start prüfen (Nutzer: „Ameisenreich aktualisieren“ doppelklicken, dann BILDER-Knopf: erscheint
    „Bilder\Ameisen-Game“ unter „Wo gesucht wurde“?).
 4. Großer Umbau (erst nach Absprache mit dem Nutzer, Beispiele zeigen): mehrere Kolonien. Heute sind `colony`,
    `ants`, `world.royal`, `world.tips`, `world.chambers` einzeln/global – müssten je Kolonie werden.
 5. Offen laut `START.md`: Stufe 6 Sound (Web-Audio-API, kein Download, Lautstärke-Knopf).
 6. Nach jeder Änderung: im Browser per Playwright prüfen, deutsch committen, Push bzw. PR nach `main`,
-   dem Nutzer sagen, er soll „Ameisen-Sim aktualisieren“ doppelklicken.
+   dem Nutzer sagen, er soll „Ameisenreich aktualisieren“ doppelklicken.
 
 ## Offene Fragen
 - Wie heißen die Dateien im Bilder-Ordner des Nutzers wirklich? Davon hängt ab, ob die Erkennung passt.

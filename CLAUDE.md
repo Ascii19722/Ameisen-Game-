@@ -1,6 +1,6 @@
 # CLAUDE.md – Regeln für dieses Projekt
 
-Ameisen-Sim: Pixel-Art-Ameisenkolonie im Querschnitt. Zum Zuschauen und Chillen,
+Ameisenreich (früher Ameisen-Sim): Pixel-Art-Ameisenkolonie im Querschnitt. Zum Zuschauen und Chillen,
 kein Ziel, kein Game Over. Vorbild für die Optik: @ants.sim, Vorbild für den Spielablauf:
 fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 
@@ -71,10 +71,10 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 - `electron/main.js` + `package.json` – Start als Programm (.exe); `build-exe.sh` baut die Windows-ZIP
   (lädt fertiges Electron herunter, kein npm install nötig). `Windows-installieren.bat` (+ .ps1) macht
   dasselbe direkt beim Nutzer unter Windows und legt eine Verknüpfung auf den Desktop.
-  AUTO-UPDATE: `Ameisen-Sim aktualisieren.bat` (liegt beim Nutzer auf dem Desktop) holt bei jedem Doppelklick den
+  AUTO-UPDATE: `Ameisenreich aktualisieren.bat` (liegt beim Nutzer auf dem Desktop) holt bei jedem Doppelklick den
   Stand von main von GitHub (privat → einmalig Token mit Contents: Read-only, gespeichert in
-  %LOCALAPPDATA%\Ameisen-Sim-Token.txt). Darum nach jeder Änderung PUSHEN, dann hat der Nutzer sie.
-  Alternative UPDATES für den Nutzer: `./build-update-bat.sh` baut `dist/Ameisen-Sim-Update.bat` (Spiel steckt als Base64
+  %LOCALAPPDATA%\Ameisenreich-Token.txt). Darum nach jeder Änderung PUSHEN, dann hat der Nutzer sie.
+  Alternative UPDATES für den Nutzer: `./build-update-bat.sh` baut `dist/Ameisenreich-Update.bat` (Spiel steckt als Base64
   darin, ~60 KB) – diese EINE Datei schicken; Doppelklick installiert/aktualisiert, Spielstand bleibt.
 
 ## Optik

@@ -7,57 +7,235 @@
   <style>
     html, body { margin: 0; height: 100%; background: #140d08; overflow: hidden; }
     canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
-    /* Knopf im Stil der Info-Karte */
-    #knoepfe { position: fixed; top: 24px; right: 24px; display: flex; gap: 16px; }
-    #knoepfe button { padding: 10px 18px; border-radius: 10px;
-      border: 2px solid rgba(120, 100, 80, 0.35); background: rgba(240, 233, 220, 0.94);
-      color: #3e3128; font: 700 15px system-ui, sans-serif; letter-spacing: 0.04em; cursor: pointer; }
-    #knoepfe button:hover, #tempo button:hover { background: rgba(250, 244, 232, 0.98); }
-    /* Zeitsteuerung */
-    #tempo { position: fixed; top: 76px; right: 24px; display: flex; gap: 6px; }
-    #tempo button { padding: 6px 10px; border-radius: 8px; border: 2px solid rgba(120, 100, 80, 0.35);
-      background: rgba(240, 233, 220, 0.94); color: #3e3128; font: 700 14px system-ui, sans-serif; cursor: pointer; }
-    #warpBox { display: flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 8px;
-      border: 2px solid rgba(120, 100, 80, 0.35); background: rgba(240, 233, 220, 0.94); color: #3e3128; font: 700 14px system-ui, sans-serif; }
-    #warpBox input { width: 120px; accent-color: #b5704a; }
-    #warpBox b { min-width: 42px; text-align: right; }
-    /* Ton: Knopf (stumm/an) + Lautstärke-Schieber */
-    #tonBox { display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px; border-radius: 10px;
-      border: 2px solid rgba(120, 100, 80, 0.35); background: rgba(240, 233, 220, 0.94); }
-    #knoepfe #tonBox button { padding: 6px 8px; border: none; background: none; font-size: 18px; }
-    #tonBox input { width: 90px; accent-color: #b5704a; }
-    #tempo button.an { background: #b5704a; color: #fff6ea; border-color: #8a5236; }
-    #knoepfe button.an { background: #b5704a; color: #fff6ea; border-color: #8a5236; }
-    /* Hinlege-Modus: Leiste unten, nur sichtbar wenn eingeschaltet */
-    #hinlegeLeiste { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); display: none; gap: 8px;
-      padding: 8px; border-radius: 12px; border: 2px solid rgba(120, 100, 80, 0.35); background: rgba(240, 233, 220, 0.94); }
-    #hinlegeLeiste button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 10px;
-      border-radius: 8px; border: 2px solid transparent; background: transparent; color: #3e3128;
-      font: 700 12px system-ui, sans-serif; cursor: pointer; }
-    #hinlegeLeiste button span { font-size: 26px; line-height: 1; }
-    #hinlegeLeiste button:hover { background: rgba(250, 244, 232, 0.98); }
-    #hinlegeLeiste button.an { background: #b5704a; color: #fff6ea; border-color: #8a5236; }
+
+    /* ===== Gemeinsamer Stil: helle Karten wie Papier, warmes Braun, Rost-Orange als Akzent ===== */
+    :root {
+      --papier: rgba(246, 240, 228, 0.93); --papier-hell: rgba(255, 251, 243, 0.98);
+      --rand: rgba(120, 96, 72, 0.28); --text: #3e3128; --leise: #85735f;
+      --akzent: #b5704a; --akzent-dunkel: #8a5236; --gruen: #6f8f3a; --rot: #b8432f;
+      --schatten: 0 6px 18px rgba(30, 18, 8, 0.28), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+    }
+    .karte { background: var(--papier); border: 1.5px solid var(--rand); border-radius: 16px;
+      box-shadow: var(--schatten); backdrop-filter: blur(6px); color: var(--text);
+      font-family: system-ui, "Segoe UI", sans-serif; }
+    button { font-family: inherit; color: inherit; }
+    kbd { display: inline-block; min-width: 1.2em; padding: 1px 6px; border-radius: 6px; text-align: center;
+      border: 1px solid var(--rand); border-bottom-width: 2px; background: rgba(255, 255, 255, 0.7);
+      font: 700 11px system-ui, sans-serif; color: var(--leise); }
+
+    /* ===== Anzeige oben links ===== */
+    #hud { position: fixed; top: 20px; left: 20px; padding: 12px 16px 12px; min-width: 250px; user-select: none; }
+    #hudKopf { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font: 600 13px system-ui, sans-serif; color: var(--leise); }
+    #hudUhr { display: flex; align-items: center; gap: 6px; }
+    #hudUhr span { font-size: 17px; }
+    .chip { padding: 2px 8px; border-radius: 99px; background: rgba(181, 112, 74, 0.14); color: var(--akzent-dunkel);
+      font: 700 12px system-ui, sans-serif; }
+    .chip:empty { display: none; }
+    #hudZahlen { display: flex; gap: 6px; margin: 10px 0 8px; }
+    #hudZahlen div { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 10px 5px;
+      border-radius: 11px; background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(120, 96, 72, 0.14); }
+    #hudZahlen b { font: 800 24px system-ui, sans-serif; line-height: 1.05; font-variant-numeric: tabular-nums; }
+    #hudZahlen small { font: 600 11px system-ui, sans-serif; color: var(--leise); white-space: nowrap; }
+    .kolonie { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 4px 8px;
+      font: 600 13px system-ui, sans-serif; margin-top: 6px; }
+    .kolonie i { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7); }
+    .kolonie b { font-variant-numeric: tabular-nums; }
+    .balken { grid-column: 2 / 4; height: 5px; border-radius: 99px; background: rgba(120, 96, 72, 0.18); overflow: hidden; }
+    .balken div { height: 100%; border-radius: 99px; background: var(--akzent); transition: width 0.6s; }
+    #hudAngriff { margin-top: 9px; padding: 4px 10px; border-radius: 9px; background: var(--rot); color: #fff4ea;
+      font: 800 13px system-ui, sans-serif; text-align: center; animation: puls 1s ease-in-out infinite alternate; }
+    @keyframes puls { from { opacity: 0.75; } to { opacity: 1; } }
+
+    /* ===== Leiste oben rechts: Tempo, Hinlegen, Ton, Menü ===== */
+    #leiste { position: fixed; top: 20px; right: 20px; display: flex; align-items: center; gap: 6px; padding: 6px; }
+    #leiste button { height: 38px; padding: 0 12px; border-radius: 11px; border: 1.5px solid transparent;
+      background: transparent; font: 700 14px system-ui, sans-serif; cursor: pointer; white-space: nowrap;
+      transition: background 0.12s, transform 0.12s; }
+    #leiste button:hover { background: rgba(255, 255, 255, 0.75); }
+    #leiste button:active { transform: translateY(1px); }
+    #leiste button.an { background: var(--akzent); color: #fff6ea; border-color: var(--akzent-dunkel);
+      box-shadow: 0 2px 0 var(--akzent-dunkel); }
+    #tempo { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 13px; background: rgba(120, 96, 72, 0.1); }
+    #tempo button { min-width: 40px; padding: 0 8px; }
+    #warpBox { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; font: 700 13px system-ui, sans-serif; }
+    #warpBox input { width: 96px; accent-color: var(--akzent); }
+    #warpBox b { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+    .trenner { width: 1.5px; height: 26px; background: var(--rand); margin: 0 2px; }
+    #tonBox { display: flex; align-items: center; gap: 2px; }
+    #leiste #tonBox button { padding: 0 8px; font-size: 18px; }
+    #tonBox input { width: 76px; accent-color: var(--akzent); }
+    #menueKnopf { display: flex; align-items: center; gap: 7px; }
+    #menueKnopf .pfeil { display: inline-block; transition: transform 0.2s; font-size: 9px; opacity: 0.6; }
+    #menueKnopf.an .pfeil { transform: rotate(180deg); }
+    #menueKnopf.an kbd { background: rgba(255, 255, 255, 0.25); color: #fff6ea; border-color: rgba(255, 255, 255, 0.4); }
+
+    /* ===== Menü (Knopf „Menü“ oder Taste V) ===== */
+    #menue { position: fixed; top: 74px; right: 20px; width: 290px; padding: 8px;
+      transform-origin: top right; transition: opacity 0.15s, transform 0.15s; }
+    #menue.zu { opacity: 0; transform: scale(0.96) translateY(-6px); pointer-events: none; }
+    #menue h3 { margin: 6px 10px 6px; font: 800 12px system-ui, sans-serif; letter-spacing: 0.08em; color: var(--leise); }
+    #menue button { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 4px; width: 100%;
+      padding: 8px 10px; border: none; border-radius: 11px; background: transparent; text-align: left; cursor: pointer;
+      font: 650 15px system-ui, sans-serif; }
+    #menue button:hover, #menue button:focus-visible { background: rgba(255, 255, 255, 0.8); outline: none; }
+    #menue button .ico { font-size: 21px; }
+    #menue button small { display: block; font: 500 12px system-ui, sans-serif; color: var(--leise); }
+    #menue button.an { background: rgba(181, 112, 74, 0.16); }
+    #menue hr { border: none; border-top: 1.5px solid var(--rand); margin: 6px 8px; }
+    #menue button.gefahr .ico { filter: saturate(1.3); }
+
+    /* ===== Hinlege-Modus: Leiste unten, nur sichtbar wenn eingeschaltet ===== */
+    #hinlegeBox { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); display: none;
+      flex-direction: column; align-items: center; gap: 8px; }
+    #hinlegeTipp { padding: 6px 16px; border-radius: 99px; font: 600 14px system-ui, sans-serif; white-space: nowrap; }
+    #hinlegeTipp.meldung { background: var(--akzent); color: #fff6ea; border-color: var(--akzent-dunkel); }
+    #hinlegeLeiste { display: flex; gap: 4px; padding: 6px; }
+    #hinlegeLeiste button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+      min-width: 70px; padding: 7px 8px 6px; border-radius: 11px; border: 1.5px solid transparent; background: transparent;
+      font: 700 12px system-ui, sans-serif; cursor: pointer; transition: background 0.12s, transform 0.12s; }
+    #hinlegeLeiste button span { font-size: 28px; line-height: 1; transition: transform 0.15s; }
+    #hinlegeLeiste button:hover { background: rgba(255, 255, 255, 0.75); }
+    #hinlegeLeiste button:hover span { transform: translateY(-2px) scale(1.08); }
+    #hinlegeLeiste button.an { background: var(--akzent); color: #fff6ea; border-color: var(--akzent-dunkel);
+      box-shadow: 0 2px 0 var(--akzent-dunkel); }
+    #hinlegeLeiste button kbd { position: absolute; top: 3px; right: 4px; padding: 0 4px; font-size: 9px; opacity: 0.8; }
+    #hinlegeLeiste button.an kbd { background: rgba(255, 255, 255, 0.25); color: #fff6ea; }
+
+    /* ===== Kleiner Tipp unten links ===== */
+    #tipp { position: fixed; left: 20px; bottom: 18px; padding: 6px 12px; border-radius: 99px;
+      font: 600 13px system-ui, sans-serif; color: var(--leise); cursor: pointer; user-select: none; }
+    #tipp:hover { color: var(--text); }
+
+    /* ===== Fenster: Tastenhilfe und „Neue Welt?“ ===== */
+    .schleier { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: rgba(20, 12, 6, 0.45); transition: opacity 0.18s; }
+    .schleier.zu { opacity: 0; pointer-events: none; }
+    .fenster { padding: 22px 26px 20px; max-width: 640px; }
+    .fenster h2 { margin: 0 0 4px; font: 800 22px system-ui, sans-serif; }
+    .fenster p { margin: 0 0 16px; color: var(--leise); font: 500 15px system-ui, sans-serif; }
+    .tasten { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+    .tasten h4 { margin: 0 0 6px; font: 800 13px system-ui, sans-serif; letter-spacing: 0.05em; }
+    .tasten div div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0;
+      font: 500 14px system-ui, sans-serif; border-bottom: 1px dashed rgba(120, 96, 72, 0.2); }
+    .knoepfe { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+    .knoepfe button { padding: 9px 18px; border-radius: 11px; border: 1.5px solid var(--rand); background: var(--papier-hell);
+      font: 700 14px system-ui, sans-serif; cursor: pointer; }
+    .knoepfe button:hover { background: #fff; }
+    .knoepfe button.haupt { background: var(--akzent); color: #fff6ea; border-color: var(--akzent-dunkel); box-shadow: 0 2px 0 var(--akzent-dunkel); }
+    .knoepfe button.haupt:hover { background: #c07a52; }
+
+    /* ===== Kleine Fenster: Leiste nach unten rechts, weniger Text ===== */
+    @media (max-width: 1180px) {
+      #leiste { top: auto; bottom: 16px; right: 16px; }
+      #menue { top: auto; bottom: 72px; right: 16px; transform-origin: bottom right; }
+      #menue.zu { transform: scale(0.96) translateY(6px); }
+      #tipp { display: none; }
+      #hinlegeBox { bottom: 80px; }
+    }
+    @media (max-width: 900px) {
+      #warpBox, #tonBox input, #menueKnopf kbd, .trenner { display: none; }
+      #hud { top: 12px; left: 12px; min-width: 0; padding: 10px 12px; }
+      #hudZahlen b { font-size: 19px; }
+      #hinlegeLeiste button { min-width: 50px; font-size: 10px; }
+      #hinlegeLeiste button span { font-size: 22px; }
+      #hinlegeLeiste button kbd { display: none; }
+    }
   </style>
 </head>
 <body>
   <canvas id="screen"></canvas>
-  <div id="knoepfe">
-    <button id="bilder" title="Eigene Bilder prüfen">BILDER</button>
-    <button id="editor" title="Nest selbst malen">BAU-EDITOR</button>
-    <button id="hinlegen" title="Taste H – Dinge hinlegen (Futter, Steine …)">HINLEGEN</button>
-    <button id="neu" title="Taste N">NEUE WELT</button>
+
+  <!-- Anzeige oben links (wird von src/menue.js gefüllt) -->
+  <div id="hud" class="karte">
+    <div id="hudKopf"><span id="hudUhr"></span><span id="hudTempo" class="chip"></span></div>
+    <div id="hudZahlen">
+      <div><b id="hzAmeisen">0</b><small>🐜 Ameisen</small></div>
+      <div><b id="hzBrut">0</b><small>🥚 Brut</small></div>
+      <div><b id="hzFutter">0</b><small>🍃 Futter</small></div>
+    </div>
+    <div id="hudKolonien"></div>
+    <div id="hudAngriff" hidden>⚔️ Angriff aufs Nest!</div>
+  </div>
+
+  <!-- Leiste oben rechts -->
+  <div id="leiste" class="karte">
+    <div id="tempo">
+      <button data-s="0" title="Pause (Leertaste)">❚❚</button>
+      <button data-s="1" title="Taste 1">1×</button>
+      <button data-s="2" title="Taste 2">2×</button>
+      <button data-s="4" title="Taste 3">4×</button>
+      <button data-s="8" title="Taste 4">8×</button>
+      <button data-s="16" title="Taste 5">16×</button>
+      <span id="warpBox" title="Zeitraffer bis 100×">⏩<input id="warp" type="range" min="1" max="100" value="1"><b id="warpText">1×</b></span>
+    </div>
+    <span class="trenner"></span>
+    <button id="hinlegen" title="Taste H – Dinge hinlegen (Futter, Steine …)">🖐️ Hinlegen</button>
     <span id="tonBox"><button id="ton" title="Ton aus (Taste M)">🔊</button><input id="lautstaerke" type="range" min="0" max="100" value="60" title="Lautstärke"></span>
+    <button id="menueKnopf" title="Menü (Taste V)">☰ Menü <kbd>V</kbd><span class="pfeil">▼</span></button>
   </div>
-  <div id="tempo">
-    <button data-s="0" title="Leertaste">❚❚</button>
-    <button data-s="1" title="Taste 1">1×</button>
-    <button data-s="2" title="Taste 2">2×</button>
-    <button data-s="4" title="Taste 3">4×</button>
-    <button data-s="8" title="Taste 4">8×</button>
-    <button data-s="16" title="Taste 5">16×</button>
-    <span id="warpBox"><input id="warp" type="range" min="1" max="100" value="1" title="Zeitraffer bis 100×"><b id="warpText">1×</b></span>
+
+  <!-- Menü (Taste V) -->
+  <div id="menue" class="karte zu">
+    <h3>🐜 SPIEL</h3>
+    <button id="mVollbild"><span class="ico">🖥️</span><span>Vollbild</span><kbd>F</kbd></button>
+    <button id="mAnsicht"><span class="ico">🎯</span><span>Ansicht zurück</span><kbd>0</kbd></button>
+    <button id="mLeistung"><span class="ico">📊</span><span>Leistung anzeigen</span><kbd>I</kbd></button>
+    <button id="mHilfe"><span class="ico">⌨️</span><span>Alle Tasten</span><kbd>?</kbd></button>
+    <hr>
+    <h3>🛠️ WERKZEUGE</h3>
+    <button id="editor"><span class="ico">🏗️</span><span>Bau-Editor<small>Nest selbst malen</small></span></button>
+    <button id="bilder"><span class="ico">🖼️</span><span>Bilder prüfen<small>Eigene Ameisen-Bilder testen</small></span></button>
+    <hr>
+    <button id="neu" class="gefahr"><span class="ico">🌍</span><span>Neue Welt<small>Fängt ganz von vorne an</small></span><kbd>N</kbd></button>
   </div>
-  <div id="hinlegeLeiste"></div>
+
+  <!-- Hinlege-Modus -->
+  <div id="hinlegeBox">
+    <div id="hinlegeTipp" class="karte"></div>
+    <div id="hinlegeLeiste" class="karte"></div>
+  </div>
+
+  <div id="tipp" class="karte" title="Alle Tasten anzeigen">⌨️ <kbd>?</kbd> Tasten · <kbd>V</kbd> Menü</div>
+
+  <!-- Fenster: Tastenhilfe -->
+  <div id="hilfe" class="schleier zu">
+    <div class="fenster karte">
+      <h2>⌨️ Tasten</h2>
+      <p>Einfach zuschauen – oder ein bisschen mitspielen.</p>
+      <div class="tasten">
+        <div><h4>🎥 ANSCHAUEN</h4>
+          <div><span>Zoomen</span><span><kbd>Mausrad</kbd> <kbd>+</kbd> <kbd>−</kbd></span></div>
+          <div><span>Verschieben</span><span><kbd>Ziehen</kbd> <kbd>WASD</kbd></span></div>
+          <div><span>Ansicht zurück</span><kbd>0</kbd></div>
+          <div><span>Vollbild</span><kbd>F</kbd></div></div>
+        <div><h4>⏱️ ZEIT</h4>
+          <div><span>Pause</span><kbd>Leertaste</kbd></div>
+          <div><span>Tempo 1× bis 16×</span><span><kbd>1</kbd>–<kbd>5</kbd></span></div>
+          <div><span>Zeitraffer bis 100×</span><span>Schieber ⏩</span></div></div>
+        <div><h4>🖐️ MITSPIELEN</h4>
+          <div><span>Hinlege-Modus</span><kbd>H</kbd></div>
+          <div><span>Hinlegen</span><kbd>Klick</kbd></div>
+          <div><span>Neue Welt</span><kbd>N</kbd></div></div>
+        <div><h4>⚙️ SONSTIGES</h4>
+          <div><span>Menü</span><kbd>V</kbd></div>
+          <div><span>Ton an/aus</span><kbd>M</kbd></div>
+          <div><span>Leistung</span><kbd>I</kbd></div>
+          <div><span>Schließen</span><kbd>Esc</kbd></div></div>
+      </div>
+      <div class="knoepfe"><button class="haupt" data-zu>Alles klar 👍</button></div>
+    </div>
+  </div>
+
+  <!-- Fenster: Neue Welt? -->
+  <div id="frage" class="schleier zu">
+    <div class="fenster karte" style="max-width: 420px">
+      <h2>🌍 Neue Welt starten?</h2>
+      <p>Die jetzigen Nester und alle Ameisen sind danach weg. Das kann man nicht rückgängig machen.</p>
+      <div class="knoepfe"><button data-zu>Abbrechen</button><button class="haupt" id="frageJa">Ja, neu anfangen</button></div>
+    </div>
+  </div>
+
   <script src="src/world.js"></script>
   <script src="src/arten.js"></script>
   <script src="src/pflanzen.js"></script>
@@ -75,5 +253,6 @@
   <script src="src/main.js"></script>
   <script src="src/hinlegen.js"></script>
   <script src="src/sound.js"></script>
+  <script src="src/menue.js"></script>
 </body>
 </html>

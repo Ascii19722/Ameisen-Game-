@@ -62,6 +62,7 @@ function neueKolonieDaten(art = 'waldameise') {
   moveQueen: false,   // die Königin zieht gerade in eine neue Königskammer um
   jobs: {},      // wie viele Ameisen gerade welche Aufgabe haben (wird mitgezählt statt jedes Mal neu)
   queen: null,   // die Königin (wird einmal pro Schritt gesucht)
+  honig: [],     // Honigtöpfe an der Kammerdecke {x, y, fill 0–5} (honigtoepfe.js)
   };
 }
 let colony = neueKolonieDaten('waldameise');
@@ -75,6 +76,7 @@ function resetColony() {
   colony.layTimer = 15;
   colony.sourceTimer = 0;
   colony.waste = [];
+  colony.honig = [];
   colony.moveQueen = false;
   colony.jobs = {};
   colony.prey = [];

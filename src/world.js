@@ -2,7 +2,7 @@
 
 // Die Welt ist ein Raster aus Zellen. Eine Zelle = ein Pixel der Pixel-Art.
 // Die Kamera zeigt davon einen Ausschnitt; man kann hinein- und herauszoomen.
-const W = 800;          // breit genug für zwei Kolonien nebeneinander (siehe kolonien.js)
+const W = 1600;         // vier Lebensräume mit je einer Kolonie nebeneinander (siehe kolonien.js)
 const H = 420;
 const N = W * H;
 
@@ -17,7 +17,9 @@ const TUNNEL_R = 2.2;          // Gänge sind ca. 4–5 Zellen breit
 const MAX_DUG = (H - SURFACE_Y) * 480 * 0.18;   // ab hier gilt ein Nest als „fertig“ (je Kolonie, wie früher bei 480 Pixeln Breite)
 
 // Bauplan: nur Neigungen, keine festen Wege (siehe CLAUDE.md)
-const PLAN = {
+// Grund-Bauplan (Rote Waldameise). Jede Art kann einzelne Werte ändern: ARTEN[art].nest (siehe arten.js).
+// PLAN ist immer der Bauplan der Kolonie, die gerade dran ist (kolonieWechseln in kolonien.js).
+const BASIS_PLAN = {
   wiggle: 0.34,      // zufälliges Wackeln der Grabrichtung
   down: 0.035,       // Neigung zur Wunschrichtung
   spread: 18,        // Abstand, den neue Gänge zu bekannten Gängen halten
@@ -27,7 +29,22 @@ const PLAN = {
   royalRoom: [46, 22],  // die Königskammer ist größer
   queenDepth: [105, 125],   // so tief gräbt die Königin ihren Schacht (Nutzerwunsch: etwa auf halber Höhe)
   royalMoves: 0,     // wie oft die Königin in eine tiefere Kammer umzieht (0 = nie, Nutzerwunsch)
+  gang: 1,           // Gangbreite (1 = normal)
+  groesse: 1,        // wie groß das ganze Nest wird (1 = MAX_DUG)
+  ast: [60, 150],    // Länge der Seitengänge
+  astTief: 0.15,     // so oft sucht ein neuer Gang die Tiefe statt die Seite
+  astMaxTiefe: 999,  // Seitengänge beginnen nur bis zu dieser Tiefe unter der Oberfläche
+  astDichte: 1,      // wie viele Seitengänge gleichzeitig gegraben werden
+  kammerChance: 0.6, // so oft endet ein Seitengang in einer Kammer
+  stubDichte: 1,     // wie oft Seitenkammern an kurzen Stummeln entstehen
+  tiefgang: 0,       // > 0: der Hauptschacht geht nach der Königskammer weiter senkrecht bis in diese Tiefe
+  maxTiefe: 999,     // tiefer gräbt diese Art nie (wie ein Weltrand, wird erst beim Dagegenstoßen bemerkt)
+  huegel: 1 / 8,     // dieser Anteil des Aushubs bleibt als Hügel am Eingang liegen
 };
+let PLAN = BASIS_PLAN;
+function planFuerArt(art) {
+  return Object.assign({}, BASIS_PLAN, (typeof ARTEN !== 'undefined' && ARTEN[art] && ARTEN[art].nest) || {});
+}
 
 const world = {
   cells: new Uint8Array(N),
@@ -266,7 +283,7 @@ function makeRoots(eingaenge) {
   // Baumwurzeln: dick, verzweigt, nach unten dünner. Der dicke Kern ist eine echte Wurzel (ROOT, nicht grabbar):
   // Gänge tasten sich daran entlang wie an Steinen. Außen herum feine Wurzelhaare (nur Muster).
   // Am Nesteingang bleibt der Kern weg, damit die Königin ihren Schacht graben kann.
-  const frei = x => !eingaenge.some(ex => Math.abs(x - ex) < 24);
+  const frei = x => !eingaenge.some(ex => Math.abs(x - ex) < 40);
   const kern = (x, y) => {
     x = Math.round(x); y = Math.round(y);
     if (x < 1 || x >= W - 1 || y <= SURFACE_Y + 1 || y >= H - 2 || !frei(x)) return;
@@ -300,9 +317,13 @@ function makeRoots(eingaenge) {
       }
     }
   };
-  for (let n = 0, versuch = 0; n < Math.round(2 * W / 480) && versuch < 40; versuch++) {
+  // Bäume je Lebensraum: Wüste keine, Wiese wenige, Wald und Regenwald viele
+  const baumChance = { wueste: 0, wiese: 0.35, wald: 1, regenwald: 1 };
+  for (let n = 0, versuch = 0; n < Math.round(2 * W / 480) && versuch < 60; versuch++) {
     const x = rand(15, W - 15);
     if (!frei(x)) continue;
+    const bn = typeof BIOM_LISTE !== 'undefined' ? BIOM_LISTE[world.biom[Math.floor(x)]] : 'wald';
+    if (Math.random() >= (baumChance[bn] ?? 1)) continue;
     n++;
     const dick = rand(6, 8);
     ast(x, SURFACE_Y + 1, Math.PI / 2 + rand(-0.4, 0.4), dick, rand(110, 180), 0);
@@ -383,7 +404,7 @@ function gangBreite(tip) {
   const art = tip.kind === 'queen' || tip.kind === 'deep' ? 1.08 : tip.kind === 'branch' ? 0.92 : 1;
   const welle = 1 + Math.sin(tip.len * 0.11 + tip.phase * 3) * 0.1 + Math.sin(tip.len * 0.037 + tip.phase) * 0.08;
   const abzweig = tip.kind !== 'queen' && tip.kind !== 'stub' && tip.len < 4 ? 1.35 - tip.len * 0.08 : 1;
-  return TUNNEL_R * art * welle * abzweig * rand(0.94, 1.06);
+  return TUNNEL_R * PLAN.gang * art * welle * abzweig * rand(0.94, 1.06);
 }
 
 function newTip(x, y, dir, max, kind) {
@@ -393,7 +414,7 @@ function newTip(x, y, dir, max, kind) {
 // Weltrand und Steine: werden erst bemerkt, wenn die Ameise dagegen stößt (kein Röntgenblick)
 function blockedAt(x, y, up = false) {
   const xi = Math.round(x), yi = Math.round(y);
-  return xi < world.xMin || xi >= world.xMax || (yi < SURFACE_Y && !up) || yi >= H - 3 || world.cells[idx(xi, yi)] === ROCK || world.cells[idx(xi, yi)] === ROOT;
+  return xi < world.xMin || xi >= world.xMax || (yi < SURFACE_Y && !up) || yi >= Math.min(H - 3, SURFACE_Y + PLAN.maxTiefe) || world.cells[idx(xi, yi)] === ROCK || world.cells[idx(xi, yi)] === ROOT;
 }
 
 // Bekannte Gänge (die Ameisen laufen darin herum und kennen sie)
@@ -539,7 +560,7 @@ function endTip(tip, reached) {
   if (tip.through || tip.kind === 'exit') return;
   const cx = tip.x + Math.cos(tip.dir) * (PLAN.room[0] / 2 - 3), cy = tip.y + Math.sin(tip.dir) * 3;
   // Seitengänge enden fast immer in einer Kammer (auch wenn ein Stein sie aufhält, sofern sie lang genug sind)
-  const side = tip.kind === 'branch' && (reached || tip.len > 25) && Math.random() < 0.6;   // nicht jeder Gang braucht eine Kammer
+  const side = tip.kind === 'branch' && (reached || tip.len > Math.min(25, PLAN.ast[0])) && Math.random() < PLAN.kammerChance;   // nicht jeder Gang braucht eine Kammer
   const wantRoom = tip.kind === 'queen' || tip.kind === 'stub' || side || (reached && Math.random() < 0.5);
   if (tip.forQueen) {   // Gang für die neue Königskammer: am Ende kommt immer eine Kammer
     startRoom(cx, cy, false, tip.x, tip.y);
@@ -676,14 +697,14 @@ function updatePlan(dt) {
     } else if (t.royal) finishRoom(t);
     else removeTip(t);
   }
-  if (world.dug >= MAX_DUG) return;
+  if (world.dug >= MAX_DUG * PLAN.groesse) return;
   const nest = 1 + world.dug / 500;
   const busy = world.tips.filter(t => t.kind !== 'room').length;
   // Abzweig
   // Seitengänge gibt es schon früh, während die Königin noch nach unten gräbt (Nutzerwunsch: erst zur Seite)
-  if (busy < (world.royal ? Math.min(3 + nest / 4, 10) : 2) && world.pts.length > 20 && Math.random() < dt * 0.8 * Math.min(1, nest / 3)) {
+  if (busy < (world.royal ? Math.min(3 + nest / 4, 10) * PLAN.astDichte : 2) && world.pts.length > 20 && Math.random() < dt * 0.8 * Math.min(1, nest / 3) * PLAN.astDichte) {
     const p = world.pts[randInt(0, world.pts.length - 1)];
-    if (!nearRoyal(p) && !world.branchStarts.some(b => Math.hypot(b[0] - p[0], b[1] - p[1]) < 24)) {
+    if (!nearRoyal(p) && p[1] < SURFACE_Y + PLAN.astMaxTiefe && !world.branchStarts.some(b => Math.hypot(b[0] - p[0], b[1] - p[1]) < 24)) {
       // fast waagerecht nach links oder rechts, nur leicht abwärts
       const sd = Math.random() < 0.5 ? -1 : 1;
       let dir = sd > 0 ? rand(0.03, 0.25) : Math.PI - rand(0.03, 0.25);
@@ -697,12 +718,23 @@ function updatePlan(dt) {
       if (free) {
         world.branchStarts.push(p);
         // meist ein langer Seitengang nach außen, selten einer in die Tiefe
-        const deep = world.royal && Math.random() < 0.15;
-        world.tips.push(newTip(p[0], p[1], dir, deep ? rand(30, 90) : rand(60, 150), deep ? 'deep' : 'branch'));
+        const deep = world.royal && Math.random() < PLAN.astTief;
+        world.tips.push(newTip(p[0], p[1], dir, deep ? rand(30, 90) : rand(PLAN.ast[0], PLAN.ast[1]), deep ? 'deep' : 'branch'));
       }
     }
   }
   if (!world.royal) return;
+  // Tiefer Hauptschacht (z. B. Honigameise): nach der Königskammer geht es senkrecht weiter nach unten
+  if (PLAN.tiefgang && !world.tips.some(t => t.schacht) && Math.random() < dt * 0.3) {
+    let d = null;
+    for (const p of world.pts) if (Math.abs(p[0] - world.royal.cx) < 40 && (!d || p[1] > d[1])) d = p;
+    const ziel = Math.min(H - 12, SURFACE_Y + PLAN.tiefgang);
+    if (d && d[1] < ziel - 20) {
+      const t = newTip(d[0], d[1], Math.PI / 2 + rand(-0.15, 0.15), Math.min(70, (ziel - d[1]) / 0.8), 'deep');
+      t.schacht = true;
+      world.tips.push(t);
+    }
+  }
   // Wächst die Kolonie, graben sie weiter unten eine neue, sicherere Königskammer
   if (world.moves < PLAN.royalMoves && ants.length >= 60 * (world.moves + 1) && world.royal.cy < H - 60 && !colony.moveQueen &&
       !world.tips.some(t => t.forQueen) && Math.random() < dt * 0.05) {
@@ -737,7 +769,7 @@ function updatePlan(dt) {
     }
   }
   // Seitenkammer über einen kurzen Stummel – nur draußen an Seitengängen, nicht am Hauptschacht
-  if (world.tips.length < 2 + nest / 4 && world.pts.length > 30 && Math.random() < dt * 0.12 * Math.min(1, nest / 4)) {
+  if (world.tips.length < (2 + nest / 4) * PLAN.stubDichte && world.pts.length > 30 && Math.random() < dt * 0.12 * Math.min(1, nest / 4) * PLAN.stubDichte) {
     const p = world.pts[randInt(0, world.pts.length - 1)];
     const sd = Math.random() < 0.5 ? -1 : 1, dir = p[2] + sd * Math.PI / 2 * rand(0.8, 1.2) - 0.2 * sd;
     const cx = p[0] + Math.cos(dir) * (PLAN.stub + 10), cy = p[1] + Math.sin(dir) * (PLAN.stub + 3);
@@ -752,7 +784,7 @@ function updatePlan(dt) {
 }
 
 function nestPercent() {
-  return Math.min(100, Math.round(world.dug / MAX_DUG * 100));
+  return Math.min(100, Math.round(world.dug / (MAX_DUG * PLAN.groesse) * 100));
 }
 
 // ---------- Abgelegter Sand (Hügel am Eingang) ----------

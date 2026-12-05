@@ -49,7 +49,7 @@ function kolonieSpeichern() {
       food: food.map(itemData), brood: colony.brood.map(itemData), sources: colony.sources,
       waste: colony.waste.map(itemData), dumpX: colony.dumpX, preyTimer: colony.preyTimer,
       prey: colony.prey.map(p => ({ x: p.x, y: p.y, kind: p.kind, need: p.need, portions: p.portions })),
-      art: colony.art, queenFood: colony.queenFood, eatTimer: colony.eatTimer, layTimer: colony.layTimer,
+      art: colony.art, honig: (colony.honig || []).map(t => ({ x: t.x, y: t.y, fill: t.fill })), queenFood: colony.queenFood, eatTimer: colony.eatTimer, layTimer: colony.layTimer,
     },
   };
 }
@@ -66,6 +66,7 @@ function saveGame() {
       },
       kolonien: liste,
       sky: { time: sky.time, day: sky.day },
+      gruendungen: typeof hochzeitSpeichern === 'function' ? hochzeitSpeichern() : [],
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     return true;
@@ -102,6 +103,7 @@ function kolonieLaden(d) {
   colony.prey = (c.prey || []).map(p => ({ ...p, carriers: [], moving: false, wait: 0 }));
   colony.jobs = {};
   colony.art = c.art || 'waldameise';
+  colony.honig = (c.honig || []).map(t => ({ ...t, ph: Math.random() * 6.28 }));
   colony.dumpX = c.dumpX || world.entranceX + 70;
   colony.preyTimer = c.preyTimer || 60;
   // Lose Dinge fallen auf den Boden
@@ -140,42 +142,94 @@ function loadGame() {
   markAllDirty();
   sky.time = data.sky.time;
   sky.day = data.sky.day;
+  if (typeof hochzeitLaden === 'function') hochzeitLaden(data.gruendungen);
   return true;
 }
 
-// Spielstand von früher (eine Kolonie, schmalere Welt): Das alte Nest bleibt links erhalten,
-// rechts daneben kommt neuer Boden mit der neuen Kolonie dazu.
+// Eine gespeicherte Kolonie um `dx` Spalten nach rechts schieben (für ältere, schmalere Welten)
+function kolonieVerschieben(d, dx) {
+  const n = d.nest;
+  for (const t of n.tips || []) {
+    t.x += dx;
+    if (t.cx !== undefined) t.cx += dx;
+    if (t.ex !== undefined) t.ex += dx;
+    if (t.goal) t.goal[0] += dx;
+    if (t.blobs) for (const b of t.blobs) b[0] += dx;
+  }
+  for (const p of n.pts || []) p[0] += dx;
+  for (const p of n.branchStarts || []) p[0] += dx;
+  for (const c of n.chambers || []) c.cx += dx;
+  n.entranceX += dx;
+  n.entrances = (n.entrances || [n.entranceX - dx]).map(e => e + dx);
+  n.xMin = (n.xMin ?? 3) + dx;
+  n.xMax = (n.xMax ?? (d.altW || W) - 3) + dx;
+  for (const a of d.ants) a.x += dx;
+  const c = d.colony;
+  for (const list of [c.food, c.brood, c.waste || [], c.sources || [], c.prey || [], c.honig || []]) for (const it of list) it.x += dx;
+  if (c.dumpX) c.dumpX += dx;
+}
+
+// Spielstand aus einer schmaleren Welt (v1 = eine Kolonie, v2 mit weniger Lebensräumen): Erst entsteht die
+// ganze neue Welt, dann wird der alte Boden mit den alten Nestern dort hineingesetzt, wo ihre Art wohnt.
+// Die neuen Kolonien daneben behalten ihr eigenes Gebiet.
 function altenSpielstandLaden() {
-  let data;
-  try { data = JSON.parse(localStorage.getItem(OLD_SAVE_KEY)); } catch (e) { return false; }
-  if (!data || data.v !== 1 || data.world.surface.length > W - 200) return false;
-  const w = data.world, OW = w.surface.length;
+  let data = null;
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (d && d.v === 2 && d.H === H && d.W < W) data = d;
+  } catch (e) { /* kaputt: weiter mit v1 */ }
+  if (!data) {
+    try {
+      const d = JSON.parse(localStorage.getItem(OLD_SAVE_KEY));
+      if (d && d.v === 1) {
+        const ow = d.world.surface.length;
+        data = { W: ow, world: d.world, sky: d.sky, kolonien: [{ nest: { ...d.world, xMin: 3, xMax: ow - 3 }, ants: d.ants, colony: d.colony }] };
+      }
+    } catch (e) { return false; }
+  }
+  if (!data || !data.kolonien || !data.kolonien.length || data.W > W - 200) return false;
+  const w = data.world, OW = data.W;
   neueWelt();   // erst eine ganz neue Welt …
-  // … dann links den alten Boden hineinkopieren
+  // … dann den alten Boden so hineinkopieren, dass das erste alte Nest im Gebiet seiner Art liegt
+  const erste = data.kolonien[0], ersteArt = erste.colony.art || 'waldameise';
+  const ziel = kolonien.find(k => k.art === ersteArt) || kolonien[0];
+  const off = Math.max(0, Math.min(W - OW, ziel.nest.xMin - (erste.nest.xMin ?? 3)));
   const cells = new Uint8Array(OW * H), tex = new Uint8Array(OW * H);
   unpackRuns(w.cells, cells);
   unpackRuns(w.tex, tex);
   for (let y = 0; y < H; y++) {
-    for (let x = 0; x < OW; x++) { world.cells[y * W + x] = cells[y * OW + x]; world.tex[y * W + x] = tex[y * OW + x]; }
+    for (let x = 0; x < OW; x++) { world.cells[y * W + x + off] = cells[y * OW + x]; world.tex[y * W + x + off] = tex[y * OW + x]; }
   }
   for (let x = 0; x < OW; x++) {
-    world.surface[x] = w.surface[x];
-    for (let k = 0; k < 3; k++) world.layers[k][x] = w.layers[k][x];
+    world.surface[x + off] = w.surface[x];
+    for (let k = 0; k < 3; k++) world.layers[k][x + off] = w.layers[k][x];
   }
   world.time = w.time || 0;
-  // Erste Kolonie = die alte; die zweite bekommt nur das Gebiet rechts vom alten Boden
-  kolonieWechseln(kolonien[0]);
-  kolonieLaden({ nest: { ...w, xMin: 3, xMax: OW - 3 }, ants: data.ants, colony: data.colony });
-  kolonien[0].art = colony.art;
-  huegelFestlegen(kolonien[0]);
-  if (kolonien.length > 1) {
-    kolonieWechseln(kolonien[1]);
-    world.xMin = Math.max(world.xMin, OW + 3);
-    // Pflanzen und Beute, die jetzt im falschen Gebiet stehen, verschwinden (es wachsen neue nach)
-    colony.sources = colony.sources.filter(s => s.x >= world.xMin + 3);
-    colony.prey = colony.prey.filter(p => p.x >= world.xMin + 5);
-    kolonieWechseln(kolonien[0]);
+  // Alte Kolonien ersetzen die neuen gleicher Art
+  const ersetzt = new Set();
+  for (const d of data.kolonien) {
+    const art = d.colony.art || 'waldameise';
+    const k = kolonien.find(q => q.art === art && !ersetzt.has(q)) || kolonien.find(q => !ersetzt.has(q));
+    if (!k) break;
+    ersetzt.add(k);
+    d.altW = OW;
+    kolonieVerschieben(d, off);
+    kolonieWechseln(k);
+    kolonieLaden(d);
+    k.art = colony.art;
   }
+  // Die übrigen neuen Kolonien dürfen nicht in den alten Boden hineingraben
+  for (const k of kolonien) {
+    if (ersetzt.has(k)) continue;
+    kolonieWechseln(k);
+    if (world.entranceX < off) world.xMax = Math.min(world.xMax, off - 3);
+    else world.xMin = Math.max(world.xMin, off + OW + 3);
+    // Pflanzen und Beute, die jetzt im falschen Gebiet stehen, verschwinden (es wachsen neue nach)
+    colony.sources = colony.sources.filter(q => q.x >= world.xMin + 3 && q.x < world.xMax - 3);
+    colony.prey = colony.prey.filter(q => q.x >= world.xMin + 5 && q.x < world.xMax - 5);
+  }
+  for (const k of kolonien) { kolonieWechseln(k); k.nest.xMin = world.xMin; k.nest.xMax = world.xMax; huegelFestlegen(k); }
+  kolonieWechseln(kolonien[0]);
   markAllDirty();
   sky.time = data.sky.time;
   sky.day = data.sky.day;
@@ -189,4 +243,5 @@ function newColony() {
   generateSky();
   sky.time = 0.4;
   sky.day = 1;
+  if (typeof hochzeitLaden === 'function') hochzeitLaden([]);
 }

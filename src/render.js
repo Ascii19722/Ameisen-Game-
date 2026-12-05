@@ -81,7 +81,8 @@ function inMound(x, y) {
 // Farbe des gewachsenen Bodens an einer Stelle (ohne Muster) – auch für die Gänge (dunkle Rückwand)
 function soilColor(x, y, i, g) {
   // verzahnte Schichtgrenze: jede Zelle schaut 0–3 Zellen versetzt nach ihrer Schicht
-  const L = LAYER_COLORS[layerOf(x, Math.max(0, y + Math.round(world.fleck[i] * 3 + (g - 0.5) * 2.2)))];
+  // Lebensraum (Wald, Wiese, Wüste, Regenwald) bestimmt die Farben; an der Grenze franst er aus
+  const L = schichtenAn(x, world.fleck[i] + (g - 0.5))[layerOf(x, Math.max(0, y + Math.round(world.fleck[i] * 3 + (g - 0.5) * 2.2)))];
   const f = world.fleck[i];
   // feine Streifen in der Schicht (leicht gewellt)
   const st = Math.sin((y + f * 9) * 0.55 + x * 0.004);
@@ -159,10 +160,9 @@ function cellColor(x, y) {
 
   let col;
   if (cell === LOOSE && world.huegel[x] === 1) {
-    // Erdhügel (z. B. Feuerameise): rotbraune Erdkrümel, ein paar helle und dunkle Bröckchen
-    const ERDE = [[150, 98, 64], [158, 104, 68], [146, 94, 60], [162, 108, 72], [154, 100, 66], [142, 90, 58]];
-    const c = g < 0.06 ? [112, 70, 44] : g > 0.95 ? [190, 140, 98] : ERDE[Math.floor(g * 97) % 6];
-    col = c;
+    // Erdhügel (z. B. Feuerameise): Krümel in den Farben des Lebensraums, ein paar helle und dunkle Bröckchen
+    const ERDE = biomAn(x).huegel || LEBENSRAEUME.wiese.huegel, e = ERDE[Math.floor(g * 97) % 6];
+    col = g < 0.06 ? [e[0] * 0.74, e[1] * 0.7, e[2] * 0.68] : g > 0.95 ? [e[0] * 1.2, e[1] * 1.3, e[2] * 1.45] : e;
   } else if (cell === LOOSE) {
     // Waldameisen-Hügel aus Kiefernnadeln und Zweigen: braune Stricheln in verschiedenen Tönen
     const t = ((x * 3 + y * 5) ^ (x * y)) & 7, n = (g - 0.5) * 16;
@@ -191,6 +191,7 @@ function cellColor(x, y) {
     else if (t === 8) col = [sc[0] * 0.97 + 4, sc[1] * 0.88, sc[2] * 0.82];             // Lehmlinse
     else if (t === 9) col = g < 0.5 ? [52, 40, 34] : [70, 54, 44];                      // Holzkohle
     else if (t === 10) col = [sc[0] * 0.5 + 108, sc[1] * 0.5 + 104, sc[2] * 0.5 + 96];               // Pilzfäden
+    else if (t === 11 && biomAn(x) === LEBENSRAEUME.wueste) col = [sc[0] * 1.05, sc[1] * 1.04, sc[2] * 1.02];   // Wüste: kein Laub, nur loser Sand
     else if (t === 11) {                                                                  // Laub und Nadeln
       const LAUB = [[96, 62, 36], [138, 84, 40], [170, 104, 44], [120, 92, 52], [78, 54, 34], [186, 132, 60], [104, 78, 44]];
       col = LAUB[(hash2(x >> 1, y, 11) * 7) | 0];
@@ -366,12 +367,14 @@ function drawAnts(g, cam, cw, ch) {
   bildDt = letztesBild ? Math.min(0.1, (jetzt - letztesBild) / 1000) : 1 / 60;
   letztesBild = jetzt;
   fuerJedeKolonie(() => drawAntsEiner(g, cam, cw, ch));
+  if (typeof drawHochzeit === 'function') drawHochzeit(g, cam, cw, ch, jetzt);
 }
 function drawAntsEiner(g, cam, cw, ch) {
   const now = performance.now();
   g.imageSmoothingEnabled = false;
   drawPlants(g, cam, cw, ch, now);
   drawItems(g, cam, cw, ch, now);
+  if (typeof drawHonigtoepfe === 'function') drawHonigtoepfe(g, cam, cw, ch, now);
   for (const e of enemies) if (e.type === 'spider') drawSpider(g, e, cam, cw, ch, now);
   for (const a of ants) drawAnt(g, a, cam, cw, ch, now);
   for (const e of enemies) if (e.type === 'raider') drawAnt(g, e, cam, cw, ch, now);

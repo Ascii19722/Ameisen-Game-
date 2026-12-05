@@ -26,8 +26,17 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 - `src/render.js` – Zeichnen (Pixel-Art, ein Pixel = eine Zelle, dann hochskaliert)
 - `src/enemies.js` – Feinde (Spinne, rote Räuber-Ameisen) und Kampf
 - `src/save.js` – Speichern im Browser (localStorage), „Neue Welt“
+- `src/lebensraeume.js` – Lebensräume (Wald, Wiese, Wüste, Regenwald): Bodenfarben je Art, world.biom
 - `src/kolonien.js` – mehrere Kolonien: Liste `kolonien`, kolonieWechseln, fuerJedeKolonie, neueWelt
 - `src/main.js` – Start, Spielschleife, Tasten
+- `src/honigtoepfe.js` – Honigtöpfe (nur Arten mit ARTEN[art].honigtoepfe): Speicher-Ameisen hängen an Decken tiefer
+  Kammern (colony.honig {x, y, fill 0–5}), füllen sich aus dem Vorrat (> 8 Stück) und geben bei Hunger (< 2) Futter ab.
+  Bilder (6 Füllstufen) als data-URL in der Datei, aus Claude-Design-Artefakt „Honigtopf“.
+- `src/hochzeitsflug.js` – Hochzeitsflug: ab 60 Ameisen alle 3–5 Spieltage (nur tagsüber) fliegen junge Königinnen und
+  Männchen aus (globale Liste hochzeit.flieger, keine Ameisen-KI). Einige Königinnen landen auf freiem Boden, werfen die
+  Flügel ab, graben Schacht + Kammer (hohlGraben, ohne world.dug) und verschließen den Eingang (hochzeit.gruendungen,
+  max. 8, gespeichert). Brut: Eier → Larve → Kokon → erste kleine Arbeiterin. Bilder: bilder/<Art>/Jungkoenigin_Seite_
+  Fliegen/Abwerfen_NN.png; ohne (Waldameise) Königinnen-Bild + gemalte Flügel. Meldung oben in der Mitte.
 - `src/menue.js` – Bedienoberfläche (HTML in index.html): Anzeige oben links, Leiste oben rechts, Menü (Taste V),
   Tastenhilfe (Taste ?), Fenster „Neue Welt?“. Fenster offen = Tasten gehen nicht ans Spiel.
 - `src/leben.js` – Bodentiere nur zum Anschauen (Regenwürmer, Engerlinge) + Staub beim Graben; in Welt-Auflösung in die Szene gemalt
@@ -200,7 +209,18 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
   und die Nest-Felder von `world` (NEST_FELDER) aus; fuerJedeKolonie(fn) macht etwas für alle. Max. 1000 Ameisen
   zusammen (maxAnts). Hügel je Art: ARTEN[art].huegel = 'erde' oder Nadeln (world.huegel je Spalte).
   Spielstand v2 (ameisen-sim-v2); ein alter v1-Stand wird übernommen (altes Nest links, Feuerameisen rechts daneben).
-  Noch offen: Kolonien begegnen/bekämpfen sich nicht, eigene Bilder für Feuerameisen, weitere Arten.
+  LEBENSRÄUME (2026-12-05, src/lebensraeume.js): Welt 1600 breit, vier Kolonien von nass nach trocken:
+  Regenwald (Bullet) – Wald (Waldameise) – Wiese (Feuerameise) – Wüste (Honigameise). ARTEN[art].lebensraum →
+  LEBENSRAEUME (Bodenschichten-Farben, Hügel-Farben); world.biom je Spalte; Hintergrund je Lebensraum in sky.js
+  (HINTERGRUND_MALER). Taste K springt zur nächsten Kolonie. Max. 1000 Ameisen = 250 pro Kolonie.
+  Eigene Bilder für Feuer-, Honig- und Bulletameise in bilder/<Art> (aus Claude Design, siehe QUELLE.txt dort).
+  Ältere Spielstände (v1 oder v2 mit 800 Breite) werden übernommen: alter Boden kommt dorthin, wo seine Art wohnt.
+  NESTER JE ART (2026-12-05): ARTEN[art].nest überschreibt BASIS_PLAN (world.js, PLAN = Plan der aktiven Kolonie,
+  k.plan). Felder: gang (Gangbreite), groesse (× MAX_DUG), ast/astTief/astMaxTiefe/astDichte, kammerChance, stubDichte,
+  tiefgang (extra tiefer Schacht), maxTiefe (Boden-Grenze in blockedAt), huegel (Anteil Aushub auf dem Hügel).
+  Feuerameise flach + breit + großer Erdhügel, Honigameise tiefer Schacht mit Kammern daran, Bullet wenige große
+  Kammern + Urwaldbaum mit Brettwurzeln am Eingang (sky.js). Wüste ohne Baumwurzeln, Wiese wenige (makeRoots).
+  Noch offen: Kolonien begegnen/bekämpfen sich nicht.
 - Leistung: Taste I zeigt Bilder/s und Rechen-/Zeichenzeit. Laufkarte (walkMap in ants.js) wird nur bei
   markDirty neu berechnet – Boden nie ohne markDirty ändern.
 - Leistung (Dez. 2026): Eingebaute Sprites IMMER mit `blit(g, img, x, y, w, h)` (sprites.js) zeichnen, nicht mit

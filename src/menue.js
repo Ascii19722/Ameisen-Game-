@@ -84,6 +84,7 @@ $('mVollbild').addEventListener('click', () => {
   else document.documentElement.requestFullscreen().catch(() => {});
 });
 $('mAnsicht').addEventListener('click', () => resetCam());
+$('mKolonie').addEventListener('click', () => naechsteKolonie());
 $('mLeistung').addEventListener('click', () => { perf.show = !perf.show; });
 $('mHilfe').addEventListener('click', () => fensterZeigen($('hilfe'), true));
 $('tipp').addEventListener('click', () => fensterZeigen($('hilfe'), true));

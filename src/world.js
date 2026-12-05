@@ -10,6 +10,7 @@ const AIR = 0;    // Luft oder gegrabener Gang
 const SAND = 1;   // gewachsener Boden
 const LOOSE = 2;  // von Ameisen abgelegter, lockerer Sand
 const ROCK = 3;   // Stein, kann nicht gegraben werden
+const ROOT = 4;   // dicke Baumwurzel: zu zäh zum Durchbeißen, die Ameisen graben daran entlang
 
 const SURFACE_Y = 90;          // Höhe der Erdoberfläche (darüber Himmel und Wald)
 const TUNNEL_R = 2.2;          // Gänge sind ca. 4–5 Zellen breit
@@ -34,7 +35,7 @@ const world = {
   layers: [new Int16Array(W), new Int16Array(W), new Int16Array(W)],
   grain: new Float32Array(N),
   tex: new Uint8Array(N),        // Boden: 0 normal, 1 heller Sprenkel, 2 dunkler Punkt, 3 Kiesel, 4 Wurzel, 5 dicke Wurzel,
-                                 // 6 Wurmgang, 7 Schneckenhaus, 8 Lehmlinse, 9 Holzkohle-Krümel · Stein: Steinsorte 0–4
+                                 // 6 Wurmgang, 7 Schneckenhaus, 8 Lehmlinse, 9 Holzkohle-Krümel, 10 Pilzfäden, 11 Laub · Stein: Steinsorte 0–4
   fleck: new Float32Array(N),    // großes, weiches Muster (feuchte/trockene Flecken), -1 … 1, aus world.seed
   traffic: new Uint16Array(N),   // so oft sind Ameisen über diese Zelle gelaufen (Laufspur)
   spur: [],                      // Zellen, deren Laufspur dunkler/heller geworden ist (neu färben)
@@ -245,6 +246,11 @@ function makeRoots(eingaenge) {
     if (t === 4 && world.tex[i] === 5) return;
     world.tex[i] = t;
   };
+  // Laubschicht: oberste Zeilen voller alter Blätter und Nadeln
+  for (let x = 0; x < W; x++) {
+    const tief = 2 + (Math.random() < 0.5 ? 1 : 0);
+    for (let y = SURFACE_Y; y < SURFACE_Y + tief; y++) if (world.cells[idx(x, y)] === SAND && Math.random() < 0.8) world.tex[idx(x, y)] = 11;
+  }
   // Graswurzeln
   for (let x = 1; x < W - 1; x++) {
     if (Math.random() > 0.3) continue;
@@ -257,31 +263,51 @@ function makeRoots(eingaenge) {
       if (Math.random() < 0.06) { const b = dir + rand(0.6, 1.1) * (Math.random() < 0.5 ? -1 : 1); put(px + Math.cos(b), py + Math.sin(b), 4); put(px + Math.cos(b) * 2, py + Math.sin(b) * 2, 4); }
     }
   }
-  // Baumwurzeln (verzweigt). Am Nesteingang keine, damit der Eingang frei aussieht.
+  // Baumwurzeln: dick, verzweigt, nach unten dünner. Der dicke Kern ist eine echte Wurzel (ROOT, nicht grabbar):
+  // Gänge tasten sich daran entlang wie an Steinen. Außen herum feine Wurzelhaare (nur Muster).
+  // Am Nesteingang bleibt der Kern weg, damit die Königin ihren Schacht graben kann.
+  const frei = x => !eingaenge.some(ex => Math.abs(x - ex) < 24);
+  const kern = (x, y) => {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 1 || x >= W - 1 || y <= SURFACE_Y + 1 || y >= H - 2 || !frei(x)) return;
+    const i = idx(x, y);
+    if (world.cells[i] === SAND) { world.cells[i] = ROOT; world.tex[i] = 0; }
+  };
   const ast = (x, y, dir, dick, len, tiefe) => {
-    for (let l = 0; l < len && dick > 0.35; l++) {
+    for (let l = 0; l < len && dick > 0.5; l++) {
       const r = dick / 2;
-      for (let oy = -Math.ceil(r); oy <= Math.ceil(r); oy++) {
-        for (let ox = -Math.ceil(r); ox <= Math.ceil(r); ox++) {
+      for (let oy = -Math.ceil(r) - 1; oy <= Math.ceil(r) + 1; oy++) {
+        for (let ox = -Math.ceil(r) - 1; ox <= Math.ceil(r) + 1; ox++) {
           const d = Math.hypot(ox, oy);
-          if (d <= r + 0.3) put(x + ox, y + oy, d < r - 0.6 ? 5 : 4);
+          if (d <= r - 0.2 && dick >= 1.4) kern(x + ox, y + oy);
+          else if (d <= r + 0.6 && (dick < 1.4 || Math.random() < 0.35)) put(x + ox, y + oy, 4);
         }
       }
-      dir += rand(-0.22, 0.22) + angleTo(dir, Math.PI / 2) * 0.03;
+      dir += rand(-0.18, 0.18) + angleTo(dir, Math.PI / 2) * 0.025;
       if (Math.sin(dir) < 0.05) dir += 0.15 * Math.sign(Math.cos(dir) || 1);
       x += Math.cos(dir); y += Math.sin(dir);
-      dick -= 0.012 + Math.random() * 0.012;
-      if (tiefe < 4 && Math.random() < 0.035) ast(x, y, dir + rand(0.5, 1.0) * (Math.random() < 0.5 ? -1 : 1), dick * rand(0.5, 0.75), len * 0.6, tiefe + 1);
-      // feine Härchen
-      if (Math.random() < 0.06) { const b = dir + rand(0.8, 1.6) * (Math.random() < 0.5 ? -1 : 1); for (let h = 1; h <= randInt(2, 5); h++) put(x + Math.cos(b) * (r + h), y + Math.sin(b) * (r + h), 4); }
+      dick -= 0.012 + Math.random() * 0.014;
+      if (tiefe < 3 && Math.random() < 0.022) ast(x, y, dir + rand(0.5, 1.1) * (Math.random() < 0.5 ? -1 : 1), dick * rand(0.5, 0.75), len * 0.65, tiefe + 1);
+      // feine Wurzelhaare zur Seite
+      if (Math.random() < 0.1) {
+        let b = dir + rand(0.8, 1.6) * (Math.random() < 0.5 ? -1 : 1), hx = x + Math.cos(b) * r, hy = y + Math.sin(b) * r;
+        for (let h = 0; h < randInt(3, 9); h++) { hx += Math.cos(b); hy += Math.sin(b); b += rand(-0.4, 0.4) + angleTo(b, Math.PI / 2) * 0.1; put(hx, hy, 4); }
+      }
+      // Pilzfäden (Myzel) an den Wurzeln: feine weiße Linien
+      if (Math.random() < 0.008) {
+        let b = rand(0, 6.28), hx = x, hy = y;
+        for (let h = 0; h < randInt(6, 16); h++) { hx += Math.cos(b); hy += Math.sin(b); b += rand(-0.7, 0.7); const i = idx(Math.round(hx), Math.round(hy)); if (hx > 0 && hx < W && hy > SURFACE_Y + 2 && hy < H && world.cells[i] === SAND && world.tex[i] !== 5) world.tex[i] = 10; }
+      }
     }
   };
-  for (let n = 0; n < Math.round(3 * W / 480); n++) {
-    const x = rand(10, W - 10);
-    if (eingaenge.some(ex => Math.abs(x - ex) < 30)) continue;
-    const dick = rand(2.6, 4.2);
-    ast(x, SURFACE_Y + 1, Math.PI / 2 + rand(-0.5, 0.5), dick, rand(60, 130), 0);
-    if (Math.random() < 0.7) ast(x + rand(-2, 2), SURFACE_Y + 2, Math.PI / 2 + (Math.random() < 0.5 ? -1 : 1) * rand(0.7, 1.1), dick * 0.7, rand(40, 80), 1);
+  for (let n = 0, versuch = 0; n < Math.round(2 * W / 480) && versuch < 40; versuch++) {
+    const x = rand(15, W - 15);
+    if (!frei(x)) continue;
+    n++;
+    const dick = rand(6, 8);
+    ast(x, SURFACE_Y + 1, Math.PI / 2 + rand(-0.4, 0.4), dick, rand(110, 180), 0);
+    // Seitenwurzeln laufen flach nach links und rechts
+    for (const sd of [-1, 1]) if (Math.random() < 0.6) ast(x + sd * 2, SURFACE_Y + 2, Math.PI / 2 - sd * rand(1.0, 1.25), dick * rand(0.55, 0.75), rand(50, 100), 1);
   }
 }
 
@@ -367,7 +393,7 @@ function newTip(x, y, dir, max, kind) {
 // Weltrand und Steine: werden erst bemerkt, wenn die Ameise dagegen stößt (kein Röntgenblick)
 function blockedAt(x, y, up = false) {
   const xi = Math.round(x), yi = Math.round(y);
-  return xi < world.xMin || xi >= world.xMax || (yi < SURFACE_Y && !up) || yi >= H - 3 || world.cells[idx(xi, yi)] === ROCK;
+  return xi < world.xMin || xi >= world.xMax || (yi < SURFACE_Y && !up) || yi >= H - 3 || world.cells[idx(xi, yi)] === ROCK || world.cells[idx(xi, yi)] === ROOT;
 }
 
 // Bekannte Gänge (die Ameisen laufen darin herum und kennen sie)
@@ -521,7 +547,7 @@ function endTip(tip, reached) {
     return;
   }
   const form = kammerForm(cy, tip.kind === 'queen');
-  if (wantRoom && (tip.kind === 'queen' || chamberSpace(cx, cy, tip.x, tip.y, kammerHalb(form)))) {
+  if (wantRoom && (tip.kind === 'queen' || chamberSpace(cx, cy, tip.x, tip.y, Math.min(kammerHalb(form), PLAN.room[0] / 2 + 3)))) {
     startRoom(cx, cy, tip.kind === 'queen', tip.x, tip.y, form);
   }
 }
@@ -550,7 +576,7 @@ function chamberSpace(cx, cy, ax, ay, halb = PLAN.room[0] / 2) {
 function kammerForm(cy, royal) {
   if (royal) return { w: PLAN.royalRoom[0], h: PLAN.royalRoom[1], lappen: [] };
   const tiefe = Math.max(0, Math.min(1, (cy - SURFACE_Y) / (H - SURFACE_Y)));
-  const k = rand(0.85, 1.15) * (1.15 - tiefe * 0.3);
+  const k = rand(0.88, 1.12) * (1.1 - tiefe * 0.25);
   const w = Math.round(PLAN.room[0] * k), h = Math.round(PLAN.room[1] * k * rand(0.85, 1.05));
   const lappen = [];
   const n = Math.random() < 0.55 ? (Math.random() < 0.35 ? 2 : 1) : 0;

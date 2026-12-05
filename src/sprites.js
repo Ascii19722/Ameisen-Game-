@@ -235,6 +235,7 @@ const ITEM_SPR = 32;
 const PREY_SCALE = 2.4;
 const ITEM_SCALE = SPRITE_RES * 1.4;
 const BC = {
+  honig: [238, 172, 40], honigD: [184, 112, 24], honigL: [255, 236, 150],
   cream: [244, 232, 200], creamD: [214, 198, 160], white: [255, 252, 240],
   larva: [246, 232, 190], larvaD: [214, 192, 140], larvaHead: [150, 110, 70], mouth: [90, 60, 40],
   coc: [244, 236, 214], cocD: [208, 194, 160],
@@ -246,7 +247,7 @@ const BC = {
   hopper: [110, 150, 60], hopperD: [74, 110, 40], hopperL: [168, 198, 100],
 };
 // Halbe Höhe in Einheiten: damit liegt das Ding mit der Unterseite auf dem Boden
-const ITEM_HALF = { egg: 0.3, larva: 0.42, cocoon: 0.62, leaf: 0.3, petal: 0.28, seed: 0.28, meat: 0.3, crumb: 0.22, shell: 0.45, corpse: 0.45, beetle: 0.72 * PREY_SCALE, grasshopper: 0.52 * PREY_SCALE };
+const ITEM_HALF = { honig: 0.26, egg: 0.3, larva: 0.42, cocoon: 0.62, leaf: 0.3, petal: 0.28, seed: 0.28, meat: 0.3, crumb: 0.22, shell: 0.45, corpse: 0.45, beetle: 0.72 * PREY_SCALE, grasshopper: 0.52 * PREY_SCALE };
 
 function drawLarva(g, ph) {   // Stil L4: gelblich, Ringe, kleiner Kopf, windet sich
   const n = 7, bend = 0.35 + Math.sin(ph) * 0.35, head = Math.sin(ph * 1.7) * 0.3, k = 1.1, segL = 1.1 * 2 * k / n;
@@ -273,6 +274,11 @@ function drawLarva(g, ph) {   // Stil L4: gelblich, Ringe, kleiner Kopf, windet 
 }
 
 const ITEM_DRAW = {
+  honig: g => {   // Honigtau-Tropfen (von den Blattläusen): golden, rund, mit Glanz
+    g.fillStyle = rgbCss(BC.honigD); sPoly(g, sEll(0, 0.02, 0.3, 0.27));
+    g.fillStyle = rgbCss(BC.honig); sPoly(g, sEll(-0.02, -0.02, 0.24, 0.21));
+    g.fillStyle = rgbCss(BC.honigL); sPoly(g, sEll(-0.1, -0.1, 0.08, 0.06, 0, 8));
+  },
   egg: g => {   // Ei Nr. 2: cremefarben, oval, kleiner Glanz
     g.fillStyle = rgbCss(BC.cream); sPoly(g, sEll(0, 0, 0.42, 0.3));
     g.fillStyle = rgbCss(BC.white); sPoly(g, sEll(-0.12, -0.1, 0.12, 0.08, 0, 8));
@@ -414,3 +420,68 @@ const spiderSprites = [];
     spiderSprites.push(cv);
   }
 })();
+
+// ---------- Sprite-Atlas (für flüssiges Zeichnen bei vielen Ameisen) ----------
+// Die vorgezeichneten Bilder oben liegen in vielen kleinen Canvas mit „willReadFrequently“ (nötig für
+// pixelate). Solche Canvas liegen im normalen Speicher, nicht auf der Grafikkarte – jedes drawImage davon
+// kostet Kopierarbeit, bei 1000 Ameisen tausendmal pro Bild. Darum werden alle Bilder beim ersten Zeichnen
+// auf wenige große Atlas-Seiten kopiert und als ImageBitmap einmal an die Grafikkarte gegeben.
+// Nachts gibt es von jeder Seite eine getönte Kopie (spart die große Extra-Ebene im Bildschirm-Format).
+const ATLAS_SIZE = 1024, ATLAS_PAD = 2;
+const atlasPages = [];   // { cv, g, x, y, rowH, bmp, ver, tint, tintG, tintKey, tintAt }
+function atlasPage() {
+  const cv = document.createElement('canvas');
+  cv.width = ATLAS_SIZE;
+  cv.height = ATLAS_SIZE;
+  const page = { cv, g: cv.getContext('2d'), x: ATLAS_PAD, y: ATLAS_PAD, rowH: 0, bmp: null, ver: 0, tint: null, tintG: null, tintKey: '' };
+  atlasPages.push(page);
+  return page;
+}
+// Bild in den Atlas legen (Regal-Verfahren: Reihe für Reihe von links nach rechts)
+function atlasAdd(img) {
+  const w = img.width, h = img.height;
+  if (w + ATLAS_PAD * 2 > ATLAS_SIZE || h + ATLAS_PAD * 2 > ATLAS_SIZE) { img._at = false; return false; }
+  let p = atlasPages[atlasPages.length - 1] || atlasPage();
+  if (p.x + w + ATLAS_PAD > ATLAS_SIZE) { p.x = ATLAS_PAD; p.y += p.rowH + ATLAS_PAD; p.rowH = 0; }
+  if (p.y + h + ATLAS_PAD > ATLAS_SIZE) p = atlasPage();
+  p.g.drawImage(img, p.x, p.y);
+  img._at = { p, x: p.x, y: p.y, w, h };
+  p.x += w + ATLAS_PAD;
+  p.rowH = Math.max(p.rowH, h);
+  // Neues ImageBitmap anfordern; bis es fertig ist, wird direkt aus dem Atlas-Canvas gezeichnet
+  const ver = ++p.ver;
+  p.bmp = null;
+  p.tintKey = '';
+  if (typeof createImageBitmap === 'function') {
+    createImageBitmap(p.cv).then(b => { if (p.ver === ver) p.bmp = b; }).catch(() => {});
+  }
+  return img._at;
+}
+// Getönte Kopie für die Nacht (nur neu, wenn sich die Lichtfarbe merklich ändert)
+let spriteTint = null;   // null = Tag, sonst [r, g, b, a] aus skyColors(...).light
+function atlasSource(p) {
+  if (!spriteTint) return p.bmp || p.cv;
+  const l = spriteTint, key = `${l[0] >> 2},${l[1] >> 2},${l[2] >> 2},${Math.round(l[3] * 100)},${p.ver}`;
+  // höchstens alle 0,2 s neu tönen (in der Dämmerung ändert sich das Licht ständig ein bisschen)
+  const now = performance.now();
+  if (p.tintKey !== key && (!p.tintKey || p.tintKey.split(',')[4] !== String(p.ver) || now - p.tintAt > 200)) {
+    p.tintAt = now;
+    if (!p.tint) { p.tint = document.createElement('canvas'); p.tint.width = p.tint.height = ATLAS_SIZE; p.tintG = p.tint.getContext('2d'); }
+    const g = p.tintG;
+    g.globalCompositeOperation = 'copy';
+    g.drawImage(p.cv, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = `rgba(${l[0] | 0},${l[1] | 0},${l[2] | 0},${l[3].toFixed(3)})`;
+    g.fillRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
+    g.globalCompositeOperation = 'source-over';
+    p.tintKey = key;
+  }
+  return p.tint;
+}
+// Statt g.drawImage(img, x, y, w, h) für eingebaute Sprites
+function blit(g, img, x, y, w, h) {
+  let at = img._at;
+  if (at === undefined) at = atlasAdd(img);
+  if (!at) { g.drawImage(img, x, y, w, h); return; }
+  g.drawImage(atlasSource(at.p), at.x, at.y, at.w, at.h, x, y, w, h);
+}

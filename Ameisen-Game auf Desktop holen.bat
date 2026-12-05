@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $repo = 'https://github.com/Ascii19722/Ameisen-Game-.git'
-$zweig = 'claude/new-session-n7qdgx'
+$zweig = 'main'
 $ziel = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Ameisen-Game'
 Write-Host ''
 Write-Host '  Ameisen-Game: Projekt auf den Desktop holen' -ForegroundColor Yellow

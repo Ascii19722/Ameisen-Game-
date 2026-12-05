@@ -30,9 +30,20 @@ function clampCam() {
   cam.x = hw * 2 >= W ? W / 2 : Math.max(hw, Math.min(W - hw, cam.x));
   cam.y = hh * 2 >= H ? H / 2 : Math.max(hh, Math.min(H - hh, cam.y));
 }
+let blickKolonie = 0;   // Taste K: zur nächsten Kolonie (nächster Lebensraum) springen
+function naechsteKolonie() {
+  if (!kolonien.length) return;
+  blickKolonie = (blickKolonie + 1) % kolonien.length;
+  cam.x = kolonien[blickKolonie].nest.entranceX;
+  clampCam();
+}
 function resetCam() {
   cam.zoom = canvas.width / 320;           // Start: Ausschnitt wie früher, Eingang und Nest im Blick
   cam.x = world.entranceX;
+  if (kolonien.length > 1) {               // mehrere Kolonien: Blick auf die Kolonie, die gerade gewählt ist
+    cam.x = kolonien[blickKolonie % kolonien.length].nest.entranceX;
+    cam.zoom = canvas.width / 420;
+  }
   cam.y = SURFACE_Y + 30;
   clampCam();
 }
@@ -72,6 +83,7 @@ window.addEventListener('keydown', e => {
   if (e.key === '+' || e.key === '=') zoomAt(1.25, canvas.width / 2, canvas.height / 2);
   if (e.key === '-') zoomAt(0.8, canvas.width / 2, canvas.height / 2);
   if (e.key === '0') resetCam();
+  if (e.key === 'k' || e.key === 'K') naechsteKolonie();
   if (e.key === 'n' || e.key === 'N') askNewColony();
   if (e.key === 'i' || e.key === 'I') perf.show = !perf.show;
   keys.add(e.key.toLowerCase());
@@ -88,11 +100,23 @@ function moveCam(dt) {
 }
 
 function step(dt) {
-  updatePlan(dt);
-  updateAnts(dt);
-  updateColony(dt);
-  updateEnemies(dt);
+  world.time += dt;
+  fuerJedeKolonie(() => {   // jede Kolonie macht ihren Schritt
+    updatePlan(dt);
+    updateAnts(dt);
+    updateColony(dt);
+    updateEnemies(dt);
+    if (typeof honigSchritt === 'function') honigSchritt(dt);
+    if (typeof hochzeitKolonie === 'function') hochzeitKolonie(dt);
+  });
+  if (typeof hochzeitSchritt === 'function') hochzeitSchritt(dt);   // Hochzeitsflug (hochzeitsflug.js)
   updateSky(dt);
+  if (typeof lebenSchritt === 'function') lebenSchritt(dt);   // Bodentiere (leben.js)
+  if (typeof wetterSchritt === 'function') {
+    wetterSchritt(dt);   // Wetter und Jahreszeit (wetter.js)
+    wasserSchritt(dt);   // Regenwasser im Nest (wasser.js)
+    tiereSchritt(dt);    // Blattläuse, Marienkäfer, Vögel … (tiere.js)
+  }
 }
 
 function roundRect(x, y, w, h, r) {
@@ -105,85 +129,55 @@ function roundRect(x, y, w, h, r) {
   ctx.closePath();
 }
 
-// Anzeige oben links im Stil des Vorbilds: helle Karte mit Kolonie-Werten und Nest-Balken
-function drawHud() {
-  const u = canvas.height / 1080;   // Maßstab: bei Full-HD 1
-  const x = Math.round(24 * u), y = Math.round(24 * u);
-  const big = `${ants.length} AMEISEN · ${broodCount()} BRUT · ${foodCount()} FUTTER`;
-  ctx.font = `700 ${Math.round(26 * u)}px system-ui, sans-serif`;
-  const nS = ants.filter(a => a.caste === 'soldier').length, nP = ants.filter(a => a.caste === 'nurse').length;
-  const small = `KOLONIE · ${nS} SOLDATINNEN · ${nP} PFLEGERINNEN${enemies.length ? ' · ANGRIFF!' : ''}`;
-  const clock = `Tag ${sky.day} · ${clockText()}${paused ? ' · Pause' : ''}${speed > 1 ? ' · ' + speed + '×' : ''}`;
-  const bigW = ctx.measureText(big).width;
-  ctx.font = `600 ${Math.round(15 * u)}px system-ui, sans-serif`;
-  const smallW = ctx.measureText(small + '    ' + clock).width;
-  const w = Math.max(bigW, smallW) + 40 * u, h = 92 * u;
-
-  ctx.fillStyle = 'rgba(240, 233, 220, 0.94)';
-  roundRect(x, y, w, h, 10 * u);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(120, 100, 80, 0.35)';
-  ctx.lineWidth = 2 * u;
-  ctx.stroke();
-
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#7a6a5a';
-  ctx.font = `600 ${Math.round(15 * u)}px system-ui, sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.fillText(small, x + 20 * u, y + 28 * u);
-  ctx.textAlign = 'right';
-  ctx.fillText(clock, x + w - 20 * u, y + 28 * u);
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#3e3128';
-  ctx.font = `700 ${Math.round(26 * u)}px system-ui, sans-serif`;
-  ctx.fillText(big, x + 20 * u, y + 62 * u);
-
-  // Nest-Balken
-  const bx = x + 20 * u, by = y + 74 * u, bw = w - 40 * u, bh = 4 * u;
-  ctx.fillStyle = 'rgba(120, 100, 80, 0.25)';
-  ctx.fillRect(bx, by, bw, bh);
-  ctx.fillStyle = '#b5704a';
-  ctx.fillRect(bx, by, bw * nestPercent() / 100, bh);
-
-  // Tastenhilfe klein unten links
-  ctx.font = `${Math.round(13 * u)}px system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(60, 45, 35, 0.6)';
-  ctx.fillText('Mausrad/+−: Zoom · Ziehen/Pfeile/WASD: verschieben · 0: zurück · N: neue Kolonie · Leertaste: Pause · 1–5: Tempo · F: Vollbild · I: Leistung',
-    16 * u, canvas.height - 14 * u);
-}
+// Anzeige oben links: ist jetzt HTML (Karte #hud), gefüllt von src/menue.js – nicht mehr pro Bild gezeichnet.
 
 // Leistungsanzeige (Taste I): Bilder pro Sekunde und wie lange Rechnen und Zeichnen dauern
-const perf = { show: false, fps: 60, sim: 0, draw: 0 };
+const perf = { show: false, fps: 60, sim: 0, draw: 0, realSpeed: 1 };
 function drawPerf() {
   const u = canvas.height / 1080;
-  const text = `${Math.round(perf.fps)} Bilder/s · Rechnen ${perf.sim.toFixed(1)} ms · Zeichnen ${perf.draw.toFixed(1)} ms · ${ants.length} Ameisen`;
+  const text = `${Math.round(perf.fps)} Bilder/s · Rechnen ${perf.sim.toFixed(1)} ms · Zeichnen ${perf.draw.toFixed(1)} ms · ${alleZaehlen(() => ants.length)} Ameisen`;
   ctx.font = `600 ${Math.round(15 * u)}px system-ui, sans-serif`;
   const w = ctx.measureText(text).width + 24 * u;
   ctx.fillStyle = 'rgba(240, 233, 220, 0.94)';
-  roundRect(canvas.width - w - 24 * u, canvas.height - 56 * u, w, 30 * u, 8 * u);
+  // unter der Anzeige oben links (perf.y setzt src/menue.js, in Bildschirm-Pixeln)
+  const px = 20 * pxScale, py = perf.y || canvas.height - 56 * u;
+  roundRect(px, py, w, 30 * u, 8 * u);
   ctx.fill();
   ctx.fillStyle = '#3e3128';
   ctx.textAlign = 'left';
-  ctx.fillText(text, canvas.width - w - 12 * u, canvas.height - 36 * u);
+  ctx.fillText(text, px + 12 * u, py + 20 * u);
 }
 
+const SIM_BUDGET = 10;   // ms Rechenzeit pro Bild (bei 60 Bildern/s bleiben ~6 ms fürs Zeichnen)
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   perf.fps += ((now - last > 0 ? 1000 / (now - last) : 60) - perf.fps) * 0.05;
   last = now;
-  // Zeitraffer: bis 16 Rechenschritte pro Bild, darüber werden die Schritte größer (sonst ruckelt es)
+  // Zeitraffer: bis 16 Rechenschritte pro Bild, darüber werden die Schritte größer (sonst ruckelt es).
+  // Höchstens SIM_BUDGET ms Rechnen pro Bild: Bei sehr vielen Ameisen läuft der Zeitraffer dann etwas
+  // langsamer als eingestellt, aber das Bild bleibt flüssig (statt zu ruckeln).
   const t0 = performance.now();
+  // Neues Tempo gewählt: Messung neu beginnen (sonst steht kurz „schafft 4×“, bis der Mittelwert nachkommt)
+  if (speed !== perf.lastSpeed) { perf.lastSpeed = speed; perf.realSpeed = speed; }
   if (!paused) {
     const n = Math.min(speed, 16), sub = dt * speed / n;
-    for (let k = 0; k < n; k++) step(sub);
-  }
+    let done = 0;
+    while (done < n) {
+      step(sub);
+      done++;
+      // Zeichnen braucht auch Zeit: Rechnen bekommt nur, was davon übrig bleibt (sonst ruckelt der Zeitraffer)
+      if (performance.now() - t0 > Math.max(3, Math.min(SIM_BUDGET, 11 - perf.draw))) break;
+    }
+    perf.realSpeed += (speed * done / n - perf.realSpeed) * 0.1;
+  } else perf.realSpeed = speed;
   const t1 = performance.now();
   moveCam(dt);
+  if (typeof zuschauenKamera === 'function') zuschauenKamera(dt);   // Kamera folgt / Bildschirmschoner (zuschauen.js)
   render(ctx, canvas.width, canvas.height, cam);
-  drawHud();
-  if (perf.show) drawPerf();
+  if (typeof drawHinlegen === 'function') drawHinlegen(dt);
+  if (typeof zuschauenZeichnen === 'function') zuschauenZeichnen();
+  if (perf.show && !document.body.classList.contains('schoner')) drawPerf();
   updateTempoButtons();
   const t2 = performance.now();
   perf.sim += (t1 - t0 - perf.sim) * 0.05;
@@ -193,7 +187,12 @@ function frame(now) {
 
 // Neue Kolonie nur nach Rückfrage – das alte Nest ist danach weg
 function askNewColony() {
-  if (!confirm('Neue Kolonie starten? Das jetzige Nest geht dabei verloren.')) return;
+  // schönes Fenster aus src/menue.js; falls es fehlt, die einfache Browser-Frage
+  if (typeof frageNeueWelt === 'function') return frageNeueWelt(neueWeltJetzt);
+  if (confirm('Neue Welt starten? Die jetzigen Nester gehen dabei verloren.')) neueWeltJetzt();
+}
+function neueWeltJetzt() {
+  if (typeof wasserLeeren === 'function') { wasserLeeren(); tiereLeeren(); }
   newColony();
   resetCam();
 }
@@ -209,13 +208,19 @@ tempoButtons.forEach(b => b.addEventListener('click', () => {
 const warp = document.getElementById('warp'), warpText = document.getElementById('warpText');
 warp.addEventListener('input', () => { speed = +warp.value; paused = false; });
 warp.addEventListener('change', () => warp.blur());
+let tempoKey = '';
 function updateTempoButtons() {
+  const key = paused + ':' + speed;
+  if (tempoKey === key) return;
+  tempoKey = key;
   tempoButtons.forEach(b => {
     const v = +b.dataset.s;
     b.classList.toggle('an', v === 0 ? paused : !paused && v === speed);
   });
+  // Nur ändern, wenn nötig: jede Änderung an der Seite kostet den Browser Arbeit (Neu-Berechnen des Layouts)
   if (+warp.value !== speed) warp.value = speed;
-  warpText.textContent = speed + '×';
+  const t = speed + '×';
+  if (warpText.textContent !== t) warpText.textContent = t;
 }
 
 // Bau-Editor: erst speichern, dann wechseln (von dort geht es mit „Zurück zum Spiel“ wieder hierher)
@@ -225,11 +230,10 @@ document.getElementById('bilder').addEventListener('click', () => { saveGame(); 
 document.getElementById('neu').addEventListener('click', e => { e.currentTarget.blur(); askNewColony(); });
 
 // Start: gespeicherte Kolonie laden, sonst eine neue gründen
-generateWorld();
-resetColony();
 generateSky();
-spawnAnts();
-loadGame();
+if (!loadGame()) newColony();
+sky.forest = makeForest();   // Hintergrund passend zu den Lebensräumen
+blickKolonie = Math.max(0, kolonien.findIndex(k => k.art === 'waldameise'));
 resetCam();
 setInterval(saveGame, 20000);
 window.addEventListener('beforeunload', saveGame);
@@ -237,4 +241,4 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveG
 requestAnimationFrame(frame);
 
 // Für Tests in der Konsole
-window.sim = { world, ants, colony, saveGame, loadGame, newColony, sky, cam, step, render: () => render(ctx, canvas.width, canvas.height, cam), zoomAt, resetCam };
+window.sim = { world, kolonien, kolonieWechseln, get ants() { return ants; }, get colony() { return colony; }, saveGame, loadGame, newColony, sky, cam, step, render: () => render(ctx, canvas.width, canvas.height, cam), zoomAt, resetCam };

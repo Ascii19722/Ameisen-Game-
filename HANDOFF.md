@@ -1,5 +1,5 @@
 # Handoff: Ameisen-Sim (Pixel-Art-Ameisenkolonie im Querschnitt)
-_Stand: 2026-10-03 · Zweig `claude/new-session-n7qdgx` (Arbeitszweig ab jetzt) · letzter Code-Commit `3bc4fa9`_
+_Stand: 2026-12-05 · Arbeitszweig ist jetzt `main` (früher `claude/new-session-n7qdgx`) · letzter Code-Commit `3bc4fa9`_
 
 ## Ziel
 Ein ruhiges Zuschau-Spiel („zum Chillen“, kein Ziel, kein Game Over): Man schaut seitlich ins Erdreich auf
@@ -12,7 +12,7 @@ Großes Ausbau-Ziel des Nutzers: **Open World mit mehreren Kolonien verschiedene
 ## Aktueller Stand
 - Der Nutzer arbeitet ab jetzt lokal auf seinem Windows-Desktop mit der Claude-Code-Desktop-App im Ordner
   `Desktop\Ameisen-Game` (Git-Klon, angelegt von `Ameisen-Game auf Desktop holen.bat`). Weiter auf dem Zweig
-  `claude/new-session-n7qdgx` committen und pushen – genau diesen Zweig lädt seine `Ameisen-Sim aktualisieren.bat`.
+  `main` committen und pushen (oder per PR nach main) – genau diesen Zweig lädt seine `Ameisen-Sim aktualisieren.bat`.
   (`claude/loving-clarke-blnrn1` ist eine alte Cloud-Arbeitskopie mit identischem Stand, nicht mehr benutzen.)
 - Spiel läuft fehlerfrei (Playwright-Test 2026-10-03: 60 min Spielzeit, Speichern/Laden, Neue Kolonie, Bau-Editor,
   Bilder-Prüfer – keine Konsolenfehler). Arbeitsbaum sauber.
@@ -46,7 +46,7 @@ Großes Ausbau-Ziel des Nutzers: **Open World mit mehreren Kolonien verschiedene
 - `src/bilder.js` – `bildErkennen(datei)` (Name → Art/Sorte/Ansicht/Animation/Nr.), `bilderLaden()`, `ameisenBild`, `pflanzenBild`.
 - `tools/bilder-pruefer.html` – zeigt gefundene PNGs, Erkennung, Animationen, Regler für `breite`/`boden`/`hoehe`.
 - `bilder/` – Bilder für die Browser-Version + `bilder/liste.js` (von `Bilderliste erstellen.bat`), `bilder/LIESMICH.txt` = Namensregeln.
-- `Ameisen-Sim aktualisieren.bat` – beim Nutzer auf dem Desktop: lädt Zweig `claude/new-session-n7qdgx` als ZIP,
+- `Ameisen-Sim aktualisieren.bat` – beim Nutzer auf dem Desktop: lädt Zweig `main` als ZIP,
   ersetzt `%LOCALAPPDATA%\Ameisen-Sim\resources\app`, aktualisiert sich jetzt selbst. Spielstand bleibt.
 - `Ameisen-Game auf Desktop holen.bat` – klont das Projekt nach `Desktop\Ameisen-Game` (installiert Git per winget, falls nötig).
 - Starten: `index.html` im Browser öffnen. Kein Build, kein npm.
@@ -87,7 +87,7 @@ Großes Ausbau-Ziel des Nutzers: **Open World mit mehreren Kolonien verschiedene
 4. Großer Umbau (erst nach Absprache mit dem Nutzer, Beispiele zeigen): mehrere Kolonien. Heute sind `colony`,
    `ants`, `world.royal`, `world.tips`, `world.chambers` einzeln/global – müssten je Kolonie werden.
 5. Offen laut `START.md`: Stufe 6 Sound (Web-Audio-API, kein Download, Lautstärke-Knopf).
-6. Nach jeder Änderung: im Browser per Playwright prüfen, deutsch committen, `git push origin claude/new-session-n7qdgx`,
+6. Nach jeder Änderung: im Browser per Playwright prüfen, deutsch committen, Push bzw. PR nach `main`,
    dem Nutzer sagen, er soll „Ameisen-Sim aktualisieren“ doppelklicken.
 
 ## Offene Fragen

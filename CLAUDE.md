@@ -25,8 +25,39 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 - `src/sky.js` – Himmel, Sonne/Mond, Sterne, Wolken, Wald, Tageszeit
 - `src/render.js` – Zeichnen (Pixel-Art, ein Pixel = eine Zelle, dann hochskaliert)
 - `src/enemies.js` – Feinde (Spinne, rote Räuber-Ameisen) und Kampf
-- `src/save.js` – Speichern im Browser (localStorage), „Neue Kolonie“
-- `src/main.js` – Start, Spielschleife, Tasten, HUD
+- `src/save.js` – Speichern im Browser (localStorage), „Neue Welt“
+- `src/lebensraeume.js` – Lebensräume (Wald, Wiese, Wüste, Regenwald): Bodenfarben je Art, world.biom
+- `src/kolonien.js` – mehrere Kolonien: Liste `kolonien`, kolonieWechseln, fuerJedeKolonie, neueWelt
+- `src/main.js` – Start, Spielschleife, Tasten
+- `src/honigtoepfe.js` – Honigtöpfe (nur Arten mit ARTEN[art].honigtoepfe): Speicher-Ameisen hängen an Decken tiefer
+  Kammern (colony.honig {x, y, fill 0–5}), füllen sich aus dem Vorrat (> 8 Stück) und geben bei Hunger (< 2) Futter ab.
+  Bilder (6 Füllstufen) als data-URL in der Datei, aus Claude-Design-Artefakt „Honigtopf“.
+- `src/hochzeitsflug.js` – Hochzeitsflug: ab 60 Ameisen alle 3–5 Spieltage (nur tagsüber) fliegen junge Königinnen und
+  Männchen aus (globale Liste hochzeit.flieger, keine Ameisen-KI). Einige Königinnen landen auf freiem Boden, werfen die
+  Flügel ab, graben Schacht + Kammer (hohlGraben, ohne world.dug) und verschließen den Eingang (hochzeit.gruendungen,
+  max. 8, gespeichert). Brut: Eier → Larve → Kokon → erste kleine Arbeiterin. Bilder: bilder/<Art>/Jungkoenigin_Seite_
+  Fliegen/Abwerfen_NN.png; ohne (Waldameise) Königinnen-Bild + gemalte Flügel. Meldung oben in der Mitte.
+- `src/menue.js` – Bedienoberfläche (HTML in index.html): Anzeige oben links, Leiste oben rechts, Menü (Taste V),
+  Tastenhilfe (Taste ?), Fenster „Neue Welt?“. Fenster offen = Tasten gehen nicht ans Spiel.
+- `src/zuschauen.js` – Zuschau-Extras: Kamera folgt einer Ameise (Taste C / Klick auf Ameise, Karte unten links mit Name,
+  Tätigkeit, „heute geschafft“), Tagebuch (Taste T, Meldungen; Klick = Kamera fliegt hin; gespeichert in
+  `ameisen-sim-tagebuch`), Bildschirmschoner (Taste B, ohne Leisten, Kamera-Tour mit Überblendungen; im Menü „von selbst
+  nach 3 Min.“). Das Spiel meldet Ereignisse über `ereignis(typ, ameise, a, b)` (Aufrufe in colony.js, ants.js,
+  enemies.js, world.js – immer mit `typeof ereignis === 'function'` absichern).
+- `src/leben.js` – Bodentiere nur zum Anschauen (Regenwürmer, Engerlinge) + Staub beim Graben; in Welt-Auflösung in die Szene gemalt
+- `src/wetter.js` – WETTER + JAHRESZEITEN: je Lebensraum eigenes Wetter (klar/wolken/regen/gewitter/schnee, WETTER_CHANCEN),
+  Jahreszeiten aus sky.day (JAHRESZEIT_TAGE = 2), Wald im Hintergrund je Jahreszeit umgefärbt (waldFassungenBauen),
+  Schneedecke, nasse Erde, Regen/Schnee/Blitz in Bildschirm-Auflösung (wetterVorne), Regenton + Donner,
+  Winterruhe (ruheGrad/winterRuhe: Ameisen schlafen in der tiefsten Kammer, Königin legt nicht, Brut wächst kaum).
+  Taste R = Wetter wechseln, J = nächste Jahreszeit (auch im V-Menü).
+- `src/wasser.js` – Regenwasser im Nest (Fall-Sand-Regel, Raster `wasser`): läuft bei starkem Regen in die Eingänge,
+  sammelt sich unten, nasse Kammern (c.nass) werden gemieden, Brut wird gerettet (colony.js), Königin flieht nach oben.
+- `src/tiere.js` – Blattläuse an den Futterpflanzen (Job 'melken' → Honigtau-Tropfen, Item 'honig'), Marienkäfer
+  (fressen Läuse, fliehen vor Ameisen), Vögel (Schwärme + landende Vögel je Lebensraum, Ameisen flüchten, selten
+  wird eine gefressen), Glühwürmchen, Herbstblätter, Blütenblätter, Schmetterlinge.
+- `src/sound.js` – Sound (Web-Audio, keine Dateien): liest nur den Spielzustand. Wind + Klangteppich, Vögel (Tag),
+  Grillen (Nacht), Krabbeln/Graben/Kampf der Ameisen im Bild (lauter beim Reinzoomen, links/rechts). Knopf 🔊 +
+  Schieber oben rechts, Taste M = stumm; Einstellung in localStorage (`ameisen-sim-sound`).
 - `src/arten.js` – Ameisen-Arten (Waldameise, Feuerameise, Honigameise, Bullet) + Suchwörter für Sorten,
   Ansichten, Animationen. `src/pflanzen.js` – Futterpflanzen (neue Pflanze = neuer Eintrag).
 - `src/bilder.js` – EIGENE BILDER (PNG, ein Bild pro Animationsschritt, aus Claude Design): erkennt Art/Sorte/
@@ -41,7 +72,7 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
   (lädt fertiges Electron herunter, kein npm install nötig). `Windows-installieren.bat` (+ .ps1) macht
   dasselbe direkt beim Nutzer unter Windows und legt eine Verknüpfung auf den Desktop.
   AUTO-UPDATE: `Ameisen-Sim aktualisieren.bat` (liegt beim Nutzer auf dem Desktop) holt bei jedem Doppelklick den
-  Stand des Zweigs claude/new-session-n7qdgx von GitHub (privat → einmalig Token mit Contents: Read-only, gespeichert in
+  Stand von main von GitHub (privat → einmalig Token mit Contents: Read-only, gespeichert in
   %LOCALAPPDATA%\Ameisen-Sim-Token.txt). Darum nach jeder Änderung PUSHEN, dann hat der Nutzer sie.
   Alternative UPDATES für den Nutzer: `./build-update-bat.sh` baut `dist/Ameisen-Sim-Update.bat` (Spiel steckt als Base64
   darin, ~60 KB) – diese EINE Datei schicken; Doppelklick installiert/aktualisiert, Spielstand bleibt.
@@ -162,18 +193,58 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
   der Wand), damit sie Nischen nicht umrunden müssen.
 - KAMMERN (Nutzerwunsch, Vorbild-Bild): alle GLEICH GROSS, liegendes Oval 32×16 Pixel (PLAN.room), Königskammer
   46×22 (PLAN.royalRoom); Boden leicht abgeflacht, Rand leicht unregelmäßig. Form in roomBlobs() (world.js), auch im Editor.
+  UPDATE 2026-12-04 (Nutzerwunsch „Tunnelsystem ausgeklügelter“): Kammern jetzt etwas VERSCHIEDEN (kammerForm in world.js):
+  ±15 %, oben größer, tief unten kleiner, oft 1–2 seitliche Lappen (Pfannkuchen-Kammern wie in echten Nestern).
+  Königskammer unverändert. Im Bau-Editor bleibt die Grundform. Gänge: Breite schwankt weich, Schächte breiter,
+  Seitengänge schmaler, Abzweige erst breiter, ab und zu kleine Nischen. Boden: Farbflecken (world.fleck aus world.seed),
+  Streifen, verzahnte Schichtgrenzen, Wurzeln/Lehmlinsen/Kiesnester/Schneckenhäuser (world.tex 4–9), Steinsorten
+  (world.tex bei ROCK = Sorte 0–4). Laufspur (world.traffic). Ameisen: Fühler-Kontakt bei Begegnungen, Schnupper-Pausen,
+  Tempo schwankt.
+  UPDATE 2 (Sammy mochte die Wurzeln): Dicke Baumwurzeln sind echte Zellen ROOT (=4, world.js): nicht grabbar, Gänge tasten
+  sich daran entlang wie an Steinen (blockedAt). Am Eingang (±24) keine dicken Wurzeln. Dazu Wurzelhaare, Pilzfäden (tex 10),
+  Laubschicht oben (tex 11), weicher Schatten unter Ameisen (antShadow in render.js, erst ab Zoom 4).
 - Gänge etwas breiter (Radius ca. 2,2 statt 1,6). Eier liegen einzeln mit Abstand am Kammerboden.
 - Larven bewegen sich: echte Larven können nicht laufen, sie winden/krümmen sich, heben den Kopf
   (betteln um Futter) und rutschen dabei ein Stück. So animieren.
 - Vorschau-Bögen werden als HTML im Scratchpad gebaut (Formen-Parameter wie gW, gL, thW, headW, legLen, Farben).
 - Dem Nutzer bei Design-Fragen lieber Beispiele zur Auswahl zeigen und Tipps geben.
 
+## Hinlege-Modus (Nutzerentscheidung 2026-12-04)
+- Das Spiel bleibt standardmäßig REINES ZUSCHAUEN. Nur wenn man will: Knopf „HINLEGEN“ oder Taste H schaltet den
+  Hinlege-Modus ein (`src/hinlegen.js`). Leiste unten: Pflanzen (Blatt/Blume/Gras), Käfer, Heuschrecke, Körner,
+  Stein (nur in festen Boden), Spinne, Wegnehmen. Klick = hinlegen, Ziehen = verschieben, Esc/H = aus.
+  Die Dinge nutzen die vorhandenen Abläufe (colony.sources, colony.prey, colony.food, ROCK-Zellen, enemies).
+
 ## Ausbau-Ziel (Nutzerwunsch)
 - OPEN WORLD mit MEHREREN KOLONIEN verschiedener Arten gleichzeitig (Feuerameisen, Honigameisen, Bullet …).
   Nutzer zeichnet Ameisen (Seite UND oben) und Pflanzen selbst in Claude Design als PNG-Einzelbilder.
-  Bisher gibt es nur EINE Kolonie (colony/ants/world.royal sind einzeln) – mehrere Kolonien = nächster großer Umbau.
+  ERSTER SCHRITT FERTIG (src/kolonien.js): Welt 800 breit, links Waldameisen, rechts Feuerameisen (WELT_PLAN).
+  Jede Kolonie hat ein Gebiet (world.xMin/xMax) – dort ist für sie im Boden „Weltrand“, die Nester wachsen nicht
+  ineinander. Der übrige Code kennt weiter nur EINE Kolonie: kolonieWechseln(k) tauscht `colony`, `ants`, `enemies`
+  und die Nest-Felder von `world` (NEST_FELDER) aus; fuerJedeKolonie(fn) macht etwas für alle. Max. 1000 Ameisen
+  zusammen (maxAnts). Hügel je Art: ARTEN[art].huegel = 'erde' oder Nadeln (world.huegel je Spalte).
+  Spielstand v2 (ameisen-sim-v2); ein alter v1-Stand wird übernommen (altes Nest links, Feuerameisen rechts daneben).
+  LEBENSRÄUME (2026-12-05, src/lebensraeume.js): Welt 1600 breit, vier Kolonien von nass nach trocken:
+  Regenwald (Bullet) – Wald (Waldameise) – Wiese (Feuerameise) – Wüste (Honigameise). ARTEN[art].lebensraum →
+  LEBENSRAEUME (Bodenschichten-Farben, Hügel-Farben); world.biom je Spalte; Hintergrund je Lebensraum in sky.js
+  (HINTERGRUND_MALER). Taste K springt zur nächsten Kolonie. Max. 1000 Ameisen = 250 pro Kolonie.
+  Eigene Bilder für Feuer-, Honig- und Bulletameise in bilder/<Art> (aus Claude Design, siehe QUELLE.txt dort).
+  Ältere Spielstände (v1 oder v2 mit 800 Breite) werden übernommen: alter Boden kommt dorthin, wo seine Art wohnt.
+  NESTER JE ART (2026-12-05): ARTEN[art].nest überschreibt BASIS_PLAN (world.js, PLAN = Plan der aktiven Kolonie,
+  k.plan). Felder: gang (Gangbreite), groesse (× MAX_DUG), ast/astTief/astMaxTiefe/astDichte, kammerChance, stubDichte,
+  tiefgang (extra tiefer Schacht), maxTiefe (Boden-Grenze in blockedAt), huegel (Anteil Aushub auf dem Hügel).
+  Feuerameise flach + breit + großer Erdhügel, Honigameise tiefer Schacht mit Kammern daran, Bullet wenige große
+  Kammern + Urwaldbaum mit Brettwurzeln am Eingang (sky.js). Wüste ohne Baumwurzeln, Wiese wenige (makeRoots).
+  Noch offen: Kolonien begegnen/bekämpfen sich nicht.
 - Leistung: Taste I zeigt Bilder/s und Rechen-/Zeichenzeit. Laufkarte (walkMap in ants.js) wird nur bei
   markDirty neu berechnet – Boden nie ohne markDirty ändern.
+- Leistung (Dez. 2026): Eingebaute Sprites IMMER mit `blit(g, img, x, y, w, h)` (sprites.js) zeichnen, nicht mit
+  drawImage – blit nimmt sie aus dem Sprite-Atlas (ImageBitmap, eine Textur statt hunderter Canvas). Nachts
+  kommt die Tönung aus einer getönten Atlas-Kopie (`spriteTint`); nur mit eigenen PNGs gibt es noch die
+  Extra-Ebene. Ameisen werden mit einem `setTransform` gesetzt (kein save/restore pro Ameise).
+  Zeitraffer: höchstens `SIM_BUDGET` (10 ms) Rechnen pro Bild (main.js), sonst läuft er langsamer
+  (HUD zeigt „schafft N×“). Kammer-Fragen (`bestRole`, `warmRoom`) sind gemerkt – nach Änderung einer
+  Kammer-Aufgabe `roleVersion++` (passiert in assignRole/moveRoyal).
 
 ## Arbeitsweise
 - In Stufen bauen (siehe START.md). Pro Stufe nur das, was dazugehört.

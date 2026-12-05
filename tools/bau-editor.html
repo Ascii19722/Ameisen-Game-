@@ -48,11 +48,13 @@
 
   <script src="../src/world.js"></script>
   <script src="../src/arten.js"></script>
+  <script src="../src/lebensraeume.js"></script>
   <script src="../src/pflanzen.js"></script>
   <script src="../bilder/liste.js"></script>
   <script src="../src/colony.js"></script>
   <script src="../src/ants.js"></script>
   <script src="../src/enemies.js"></script>
+  <script src="../src/kolonien.js"></script>
   <script src="../src/sky.js"></script>
   <script src="../src/sprites.js"></script>
   <script src="../src/bilder.js"></script>
@@ -142,7 +144,8 @@
   function kammer(cx, cy, role) {
     // gleiche Form und Größe wie im Spiel (Königskammer größer)
     const royal = role === 'queen', h = (royal ? PLAN.royalRoom : PLAN.room)[1], floor = Math.round(cy + h / 2 - 1);
-    for (const b of roomBlobs(cx, floor, royal)) dig(b[0], b[1], b[2], floor);
+    const [fw, fh] = royal ? PLAN.royalRoom : PLAN.room;   // im Editor: immer die Grundform (ohne Lappen)
+    for (const b of roomBlobs(cx, floor, royal, { w: fw, h: fh, lappen: [] })) dig(b[0], b[1], b[2], floor);
     if (role === 'queen') for (let i = marks.length - 1; i >= 0; i--) if (marks[i].role === 'queen') marks.splice(i, 1);   // nur eine Königin
     marks.push({ x: cx, y: floor, role });
   }

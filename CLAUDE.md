@@ -39,6 +39,11 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
   Fliegen/Abwerfen_NN.png; ohne (Waldameise) Königinnen-Bild + gemalte Flügel. Meldung oben in der Mitte.
 - `src/menue.js` – Bedienoberfläche (HTML in index.html): Anzeige oben links, Leiste oben rechts, Menü (Taste V),
   Tastenhilfe (Taste ?), Fenster „Neue Welt?“. Fenster offen = Tasten gehen nicht ans Spiel.
+- `src/zuschauen.js` – Zuschau-Extras: Kamera folgt einer Ameise (Taste C / Klick auf Ameise, Karte unten links mit Name,
+  Tätigkeit, „heute geschafft“), Tagebuch (Taste T, Meldungen; Klick = Kamera fliegt hin; gespeichert in
+  `ameisen-sim-tagebuch`), Bildschirmschoner (Taste B, ohne Leisten, Kamera-Tour mit Überblendungen; im Menü „von selbst
+  nach 3 Min.“). Das Spiel meldet Ereignisse über `ereignis(typ, ameise, a, b)` (Aufrufe in colony.js, ants.js,
+  enemies.js, world.js – immer mit `typeof ereignis === 'function'` absichern).
 - `src/leben.js` – Bodentiere nur zum Anschauen (Regenwürmer, Engerlinge) + Staub beim Graben; in Welt-Auflösung in die Szene gemalt
 - `src/sound.js` – Sound (Web-Audio, keine Dateien): liest nur den Spielzustand. Wind + Klangteppich, Vögel (Tag),
   Grillen (Nacht), Krabbeln/Graben/Kampf der Ameisen im Bild (lauter beim Reinzoomen, links/rechts). Knopf 🔊 +

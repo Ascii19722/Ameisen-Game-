@@ -71,7 +71,7 @@
     #menueKnopf.an kbd { background: rgba(255, 255, 255, 0.25); color: #fff6ea; border-color: rgba(255, 255, 255, 0.4); }
 
     /* ===== Menü (Knopf „Menü“ oder Taste V) ===== */
-    #menue { position: fixed; top: 74px; right: 20px; width: 290px; padding: 8px;
+    #menue { position: fixed; top: 74px; right: 20px; width: 290px; padding: 8px; max-height: calc(100vh - 100px); overflow-y: auto; box-sizing: border-box;
       transform-origin: top right; transition: opacity 0.15s, transform 0.15s; }
     #menue.zu { opacity: 0; transform: scale(0.96) translateY(-6px); pointer-events: none; }
     #menue h3 { margin: 6px 10px 6px; font: 800 12px system-ui, sans-serif; letter-spacing: 0.08em; color: var(--leise); }
@@ -125,6 +125,95 @@
     .knoepfe button.haupt { background: var(--akzent); color: #fff6ea; border-color: var(--akzent-dunkel); box-shadow: 0 2px 0 var(--akzent-dunkel); }
     .knoepfe button.haupt:hover { background: #c07a52; }
 
+
+    /* ===== Zuschau-Extras (src/zuschauen.js) ===== */
+    .lknopf { position: relative; }
+    #tbZahl { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box;
+      border-radius: 99px; background: var(--rot); color: #fff; font: 800 11px/18px system-ui, sans-serif; text-align: center;
+      box-shadow: 0 0 0 2px var(--papier-hell); }
+    #tbZahl[hidden] { display: none; }
+
+    /* Tagebuch: Notizbuch rechts */
+    #tagebuch { position: fixed; top: 74px; right: 20px; width: 340px; max-height: calc(100vh - 100px); display: flex;
+      flex-direction: column; overflow: hidden; transform-origin: top right; transition: opacity 0.18s, transform 0.18s; }
+    #tagebuch.zu { opacity: 0; transform: translateX(14px) scale(0.98); pointer-events: none; }
+    #tbKopf { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
+    #tbKopf h2 { margin: 0; font: 800 19px system-ui, sans-serif; }
+    #tbKopf button { width: 30px; height: 30px; border: none; border-radius: 9px; background: transparent; font-size: 16px; cursor: pointer; color: var(--leise); }
+    #tbKopf button:hover { background: rgba(255, 255, 255, 0.8); color: var(--text); }
+    #tbFilter { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 14px 10px; border-bottom: 1.5px solid var(--rand); }
+    #tbFilter button { display: flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--rand);
+      background: rgba(255, 255, 255, 0.5); font: 700 11.5px system-ui, sans-serif; cursor: pointer; }
+    #tbFilter button i { width: 8px; height: 8px; border-radius: 50%; }
+    #tbFilter button.an { background: var(--akzent); color: #fff6ea; border-color: var(--akzent-dunkel); }
+    #tbListe { overflow-y: auto; padding: 4px 10px 12px; scrollbar-width: thin; scrollbar-color: rgba(120, 96, 72, 0.35) transparent;
+      background-image: repeating-linear-gradient(transparent 0 31px, rgba(120, 96, 72, 0.07) 31px 32px); }
+    .tbTag { position: sticky; top: 0; z-index: 1; margin: 6px -10px 2px; padding: 6px 16px; font: 800 12px system-ui, sans-serif;
+      letter-spacing: 0.06em; color: var(--akzent-dunkel); background: linear-gradient(var(--papier-hell) 70%, transparent); }
+    .eintrag { display: grid; grid-template-columns: 40px 24px 1fr; gap: 2px 4px; align-items: start; padding: 7px 6px;
+      border-radius: 10px; font: 500 13.5px/1.4 system-ui, sans-serif; }
+    .eintrag .zeit { font: 700 11.5px/1.65 system-ui, sans-serif; color: var(--leise); font-variant-numeric: tabular-nums; }
+    .eintrag .ico { font-size: 16px; line-height: 1.2; }
+    .eintrag .wer { display: inline-flex; align-items: center; gap: 4px; margin-right: 5px; font: 800 11.5px system-ui, sans-serif; color: var(--f); }
+    .eintrag .wer::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--f); }
+    .eintrag.hin { cursor: pointer; }
+    .eintrag.hin:hover { background: rgba(255, 255, 255, 0.75); }
+    .eintrag.hin:hover .txt::after { content: ' 📍'; }
+    .eintrag.neu { animation: tbNeu 1.2s ease-out; }
+    @keyframes tbNeu { from { background: rgba(181, 112, 74, 0.22); } to { background: transparent; } }
+    .eintrag.summe .txt { padding: 7px 9px; border-radius: 10px; background: rgba(255, 255, 255, 0.6); border: 1px solid rgba(120, 96, 72, 0.16); }
+    .tbStats { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin-top: 6px; }
+    .tbStats span { padding: 1px 7px; border-radius: 99px; background: rgba(181, 112, 74, 0.12); font: 700 11.5px system-ui, sans-serif; color: var(--akzent-dunkel); }
+    #tbLeer { padding: 30px 10px; text-align: center; color: var(--leise); font: 600 14px system-ui, sans-serif; }
+
+    /* Karte der Ameise, der die Kamera folgt (unten links) */
+    #folgeKarte { position: fixed; left: 20px; bottom: 20px; width: 330px; padding: 14px 16px 12px;
+      transition: opacity 0.2s, transform 0.2s; }
+    #folgeKarte.zu { opacity: 0; transform: translateY(12px); pointer-events: none; }
+    body.folgt #tipp { display: none; }
+    @media (max-height: 820px) { body.folgt #hudKolonien { display: none; } #fkLog { max-height: 70px; } }
+    #fkOben { display: grid; grid-template-columns: 46px 1fr; gap: 12px; align-items: center; }
+    #fkIcon { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+      font-size: 24px; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45), 0 2px 6px rgba(30, 18, 8, 0.2); }
+    #fkName { font: 800 20px/1.1 system-ui, sans-serif; }
+    #fkWer { font: 600 12.5px system-ui, sans-serif; color: var(--leise); margin-top: 2px; }
+    #fkAlter { font: 600 11.5px system-ui, sans-serif; color: var(--leise); opacity: 0.85; }
+    #fkTut { margin: 11px 0 8px; padding: 8px 11px; border-radius: 11px; background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(120, 96, 72, 0.15); font: 700 14.5px system-ui, sans-serif; }
+    #fkHeuteBox { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; font: 700 12.5px system-ui, sans-serif; }
+    #fkHeuteBox small { font: 800 10.5px system-ui, sans-serif; letter-spacing: 0.07em; color: var(--leise); }
+    #fkLog { margin-top: 8px; max-height: 128px; overflow: hidden; font: 500 12.5px/1.35 system-ui, sans-serif;
+      -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+    #fkLog div { padding: 2px 0; }
+    #fkLog span { display: inline-block; width: 42px; color: var(--leise); font-weight: 700; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    #fkLog b { color: var(--akzent-dunkel); }
+    #fkKnoepfe { display: flex; gap: 6px; margin-top: 10px; }
+    #fkKnoepfe button { flex: 1; padding: 7px 6px; border-radius: 10px; border: 1.5px solid var(--rand); background: var(--papier-hell);
+      font: 700 12.5px system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+    #fkKnoepfe button:hover { background: #fff; }
+    #fkKnoepfe #fkStopp { flex: 0 0 auto; }
+    #folgeKarte.gestorben #fkTut { background: rgba(184, 67, 47, 0.12); color: var(--rot); }
+
+    /* Bildschirmschoner: keine Leisten, nur das Bild + sanfte Schrift */
+    body.schoner #hud, body.schoner #leiste, body.schoner #menue, body.schoner #tipp, body.schoner #hinlegeBox,
+    body.schoner #tagebuch, body.schoner #folgeKarte { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.6s; }
+    body.schoner, body.schoner canvas { cursor: none !important; }
+    #schoner { position: fixed; inset: 0; pointer-events: none; }
+    #schoner.zu { display: none; }
+    #schonerVignette { position: absolute; inset: 0;
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(12, 7, 3, 0.45) 100%),
+        linear-gradient(transparent 72%, rgba(12, 7, 3, 0.5)); }
+    #schonerBlende { position: absolute; inset: 0; background: #0c0703; opacity: 1; transition: opacity 0.9s ease; }
+    #schonerText { position: absolute; left: 5vw; bottom: 7vh; color: #fff7ea; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+      opacity: 0; transform: translateY(10px); transition: opacity 1.2s ease, transform 1.2s ease; max-width: 70vw; }
+    #schonerText.da { opacity: 1; transform: none; }
+    #stTitel { font: 800 clamp(24px, 3.2vw, 46px)/1.15 system-ui, "Segoe UI", sans-serif; letter-spacing: 0.01em; }
+    #stUnter { margin-top: 6px; font: 600 clamp(14px, 1.35vw, 20px) system-ui, sans-serif; opacity: 0.85; }
+    #schonerText.klein #stTitel { font-size: clamp(18px, 2vw, 28px); }
+    #schonerHinweis { position: absolute; right: 3vw; bottom: 4vh; font: 600 13px system-ui, sans-serif; color: rgba(255, 247, 234, 0.5);
+      animation: hinweisWeg 5s forwards; }
+    @keyframes hinweisWeg { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
     /* ===== Kleine Fenster: Leiste nach unten rechts, weniger Text ===== */
     @media (max-width: 1180px) {
       #leiste { top: auto; bottom: 16px; right: 16px; }
@@ -132,6 +221,10 @@
       #menue.zu { transform: scale(0.96) translateY(6px); }
       #tipp { display: none; }
       #hinlegeBox { bottom: 80px; }
+      #tagebuch { top: auto; bottom: 72px; right: 16px; max-height: calc(100vh - 110px); }
+      #folgeKarte { left: 12px; bottom: 76px; width: 290px; }
+      body.folgt #hudKolonien { display: none; }
+      .lknopf .wort { display: none; }
     }
     @media (max-width: 900px) {
       #warpBox, #tonBox input, #menueKnopf kbd, .trenner { display: none; }
@@ -140,6 +233,7 @@
       #hinlegeLeiste button { min-width: 50px; font-size: 10px; }
       #hinlegeLeiste button span { font-size: 22px; }
       #hinlegeLeiste button kbd { display: none; }
+      #tagebuch { width: calc(100vw - 32px); }
     }
   </style>
 </head>
@@ -170,6 +264,9 @@
       <span id="warpBox" title="Zeitraffer bis 100×">⏩<input id="warp" type="range" min="1" max="100" value="1"><b id="warpText">1×</b></span>
     </div>
     <span class="trenner"></span>
+    <button id="folgeKnopf" class="lknopf" title="Kamera folgt einer Ameise (Taste C) – oder einfach eine Ameise anklicken">🎥<span class="wort"> Folgen</span></button>
+    <button id="tbKnopf" class="lknopf" title="Tagebuch: was in den Nestern passiert (Taste T)">📖<span class="wort"> Tagebuch</span><span id="tbZahl" hidden>0</span></button>
+    <span class="trenner"></span>
     <button id="hinlegen" title="Taste H – Dinge hinlegen (Futter, Steine …)">🖐️ Hinlegen</button>
     <span id="tonBox"><button id="ton" title="Ton aus (Taste M)">🔊</button><input id="lautstaerke" type="range" min="0" max="100" value="60" title="Lautstärke"></span>
     <button id="menueKnopf" title="Menü (Taste V)">☰ Menü <kbd>V</kbd><span class="pfeil">▼</span></button>
@@ -184,6 +281,12 @@
     <button id="mLeistung"><span class="ico">📊</span><span>Leistung anzeigen</span><kbd>I</kbd></button>
     <button id="mHilfe"><span class="ico">⌨️</span><span>Alle Tasten</span><kbd>?</kbd></button>
     <hr>
+    <h3>👀 ZUSCHAUEN</h3>
+    <button id="mFolgen"><span class="ico">🎥</span><span>Ameise begleiten<small>Kamera folgt ihr durch den Tag</small></span><kbd>C</kbd></button>
+    <button id="mTagebuch"><span class="ico">📖</span><span>Tagebuch<small>Was in den Nestern passiert</small></span><kbd>T</kbd></button>
+    <button id="mSchoner"><span class="ico">🌙</span><span>Bildschirmschoner<small>Ohne Leisten, Kamera fährt von selbst</small></span><kbd>B</kbd></button>
+    <button id="mSchonerAuto"><span class="ico">⏰</span><span>Schoner von selbst<small>nach 3 Minuten ohne Maus</small></span><kbd id="mSchonerAutoText">Aus</kbd></button>
+    <hr>
     <h3>🛠️ WERKZEUGE</h3>
     <button id="editor"><span class="ico">🏗️</span><span>Bau-Editor<small>Nest selbst malen</small></span></button>
     <button id="bilder"><span class="ico">🖼️</span><span>Bilder prüfen<small>Eigene Ameisen-Bilder testen</small></span></button>
@@ -195,6 +298,30 @@
   <div id="hinlegeBox">
     <div id="hinlegeTipp" class="karte"></div>
     <div id="hinlegeLeiste" class="karte"></div>
+  </div>
+
+  <!-- Tagebuch (Taste T) -->
+  <div id="tagebuch" class="karte zu">
+    <div id="tbKopf"><h2>📖 Tagebuch</h2><button id="tbZu" title="Schließen (T)">✕</button></div>
+    <div id="tbFilter"></div>
+    <div id="tbListe"></div>
+  </div>
+
+  <!-- Karte der Ameise, der die Kamera folgt (Taste C) -->
+  <div id="folgeKarte" class="karte zu">
+    <div id="fkOben"><div id="fkIcon">🐜</div><div><div id="fkName">–</div><div id="fkWer"></div><div id="fkAlter"></div></div></div>
+    <div id="fkTut"></div>
+    <div id="fkHeuteBox"><small>HEUTE GESCHAFFT</small><span id="fkHeute"></span></div>
+    <div id="fkLog"></div>
+    <div id="fkKnoepfe"><button id="fkAndere" title="Taste C">🔀 Andere Ameise</button><button id="fkKoenigin">👑 Königin</button><button id="fkStopp" title="Esc">✕</button></div>
+  </div>
+
+  <!-- Bildschirmschoner (Taste B) -->
+  <div id="schoner" class="zu">
+    <div id="schonerVignette"></div>
+    <div id="schonerText"><div id="stTitel"></div><div id="stUnter"></div></div>
+    <div id="schonerHinweis">Taste oder Maus = zurück</div>
+    <div id="schonerBlende"></div>
   </div>
 
   <div id="tipp" class="karte" title="Alle Tasten anzeigen">⌨️ <kbd>?</kbd> Tasten · <kbd>V</kbd> Menü</div>
@@ -211,6 +338,11 @@
           <div><span>Ansicht zurück</span><kbd>0</kbd></div>
           <div><span>Nächste Kolonie</span><kbd>K</kbd></div>
           <div><span>Vollbild</span><kbd>F</kbd></div></div>
+        <div><h4>👀 ZUSCHAUEN</h4>
+          <div><span>Ameise begleiten</span><span><kbd>C</kbd> oder <kbd>Klick</kbd></span></div>
+          <div><span>Nicht mehr folgen</span><kbd>Esc</kbd></div>
+          <div><span>Tagebuch</span><kbd>T</kbd></div>
+          <div><span>Bildschirmschoner</span><kbd>B</kbd></div></div>
         <div><h4>⏱️ ZEIT</h4>
           <div><span>Pause</span><kbd>Leertaste</kbd></div>
           <div><span>Tempo 1× bis 16×</span><span><kbd>1</kbd>–<kbd>5</kbd></span></div>
@@ -259,5 +391,6 @@
   <script src="src/hinlegen.js"></script>
   <script src="src/sound.js"></script>
   <script src="src/menue.js"></script>
+  <script src="src/zuschauen.js"></script>
 </body>
 </html>

@@ -107,6 +107,7 @@ function createAnt(x, y, caste, art = 'waldameise') {
     pause: 0,               // kurz stehen bleiben (Fühler-Kontakt, schnuppern), der Weg bleibt erhalten
     meetCool: rand(0, 5),
     hp: ANT_HP[caste], maxHp: ANT_HP[caste],
+    geboren: typeof sky !== 'undefined' ? sky.day : 1,   // an welchem Tag sie geschlüpft ist (Kamera-Karte)
     foe: null, dead: false,
   };
 }
@@ -351,6 +352,7 @@ function finishTimer(a) {
       if (n > 0 && typeof staubWolke === 'function') staubWolke(a.x + Math.sign(a.mx) * 1.5, a.y + Math.sign(a.my) * 1.5, n);
       a.tip = null;
       a.sand = n;
+      if (n > 0 && typeof ereignis === 'function') ereignis('gegraben', a);
       if (n > 0) startCarry(a); else decide(a);
       break;
     }

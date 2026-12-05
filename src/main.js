@@ -167,9 +167,11 @@ function frame(now) {
   } else perf.realSpeed = speed;
   const t1 = performance.now();
   moveCam(dt);
+  if (typeof zuschauenKamera === 'function') zuschauenKamera(dt);   // Kamera folgt / Bildschirmschoner (zuschauen.js)
   render(ctx, canvas.width, canvas.height, cam);
   if (typeof drawHinlegen === 'function') drawHinlegen(dt);
-  if (perf.show) drawPerf();
+  if (typeof zuschauenZeichnen === 'function') zuschauenZeichnen();
+  if (perf.show && !document.body.classList.contains('schoner')) drawPerf();
   updateTempoButtons();
   const t2 = performance.now();
   perf.sim += (t1 - t0 - perf.sim) * 0.05;

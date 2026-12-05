@@ -471,6 +471,7 @@ function jobTimer(a) {
   // Abgeben
   const it = a.load;
   a.load = null;
+  if (typeof ereignis === 'function') ereignis('abgeliefert', a, j, it);   // Tagebuch der Ameise (zuschauen.js)
   if (j.type === 'queen') {
     colony.queenFood += 2;   // ein großes Stück reicht für zwei Mahlzeiten
     removeItem(it);
@@ -512,6 +513,7 @@ function updateColony(dt) {
         colony.brood.push(egg);
         dropLoose(egg, queen.x, queen.y);
         egg.room = r;   // liegt bei der Königin, bis jemand es abholt
+        if (typeof ereignis === 'function') ereignis('ei', queen);   // fürs Tagebuch (zuschauen.js)
       }
     }
   }
@@ -526,7 +528,11 @@ function updateColony(dt) {
     } else if (b.kind === 'cocoon' && b.age >= COCOON_TIME && !b.claim) {
       colony.brood.splice(k, 1);
       const by = Math.round(b.y);
-      if (world.cells[idx(b.x, by)] === AIR && ants.length < maxAnts()) ants.push(createAnt(b.x, by, b.caste || 'worker', colony.art));
+      if (world.cells[idx(b.x, by)] === AIR && ants.length < maxAnts()) {
+        const neu = createAnt(b.x, by, b.caste || 'worker', colony.art);
+        ants.push(neu);
+        if (typeof ereignis === 'function') ereignis('geschluepft', neu);
+      }
       makeWaste('shell', b.x, by);
     }
   }
@@ -604,6 +610,7 @@ function updatePrey(dt) {
         dropLoose(f, x, columnTop(x) - 1);
       }
       colony.prey.splice(k, 1);
+      if (typeof ereignis === 'function') ereignis('beute', null, p);
       for (const a of p.carriers.slice()) { endJob(a); decide(a); }
     }
   }

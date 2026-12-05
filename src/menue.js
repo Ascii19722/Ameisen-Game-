@@ -112,6 +112,7 @@ $('frageJa').addEventListener('click', () => {
 // ---------- Tasten ----------
 // Läuft VOR den anderen Tasten-Abfragen (capture): Ist ein Fenster offen, gehen die Tasten nicht ans Spiel.
 window.addEventListener('keydown', e => {
+  if (typeof zuschauen !== 'undefined' && zuschauen.schoner.an) return;   // Bildschirmschoner: jede Taste beendet ihn (zuschauen.js)
   const f = offenesFenster();
   if (f) {
     if (e.key === 'Escape' || (f.id === 'hilfe' && (e.key === '?' || e.key === 'F1'))) fensterZeigen(f, false);

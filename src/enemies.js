@@ -50,6 +50,7 @@ function spawnEnemies() {
 function killAnt(a) {
   if (a.caste === 'queen' || a.dead) return;
   a.dead = true;
+  if (typeof ereignis === 'function') ereignis('tot', a);
   dropLoad(a);
   endJob(a);
   // Tote Ameise bleibt liegen und wird später weggeräumt
@@ -60,6 +61,7 @@ function killAnt(a) {
 
 function killEnemy(e) {
   e.dead = true;
+  if (typeof ereignis === 'function') ereignis('feindBesiegt', e);
   if (e.type === 'raider') {
     if (e.load) { const b = e.load; e.load = null; dropLoose(b, e.x, e.y); }
     const c = { kind: 'corpse', caste: 'raider', room: null, lvl: 0, by: null, claim: null };   // wird zu Futter

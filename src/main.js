@@ -30,14 +30,19 @@ function clampCam() {
   cam.x = hw * 2 >= W ? W / 2 : Math.max(hw, Math.min(W - hw, cam.x));
   cam.y = hh * 2 >= H ? H / 2 : Math.max(hh, Math.min(H - hh, cam.y));
 }
+let blickKolonie = 0;   // Taste K: zur nächsten Kolonie (nächster Lebensraum) springen
+function naechsteKolonie() {
+  if (!kolonien.length) return;
+  blickKolonie = (blickKolonie + 1) % kolonien.length;
+  cam.x = kolonien[blickKolonie].nest.entranceX;
+  clampCam();
+}
 function resetCam() {
   cam.zoom = canvas.width / 320;           // Start: Ausschnitt wie früher, Eingang und Nest im Blick
   cam.x = world.entranceX;
-  if (kolonien.length > 1) {               // mehrere Kolonien: alle Eingänge im Blick
-    const xs = kolonien.map(k => k.nest.entranceX);
-    const a = Math.min(...xs), b = Math.max(...xs);
-    cam.x = (a + b) / 2;
-    cam.zoom = canvas.width / (b - a + 140);
+  if (kolonien.length > 1) {               // mehrere Kolonien: Blick auf die Kolonie, die gerade gewählt ist
+    cam.x = kolonien[blickKolonie % kolonien.length].nest.entranceX;
+    cam.zoom = canvas.width / 420;
   }
   cam.y = SURFACE_Y + 30;
   clampCam();
@@ -78,6 +83,7 @@ window.addEventListener('keydown', e => {
   if (e.key === '+' || e.key === '=') zoomAt(1.25, canvas.width / 2, canvas.height / 2);
   if (e.key === '-') zoomAt(0.8, canvas.width / 2, canvas.height / 2);
   if (e.key === '0') resetCam();
+  if (e.key === 'k' || e.key === 'K') naechsteKolonie();
   if (e.key === 'n' || e.key === 'N') askNewColony();
   if (e.key === 'i' || e.key === 'I') perf.show = !perf.show;
   keys.add(e.key.toLowerCase());
@@ -158,9 +164,11 @@ function frame(now) {
   } else perf.realSpeed = speed;
   const t1 = performance.now();
   moveCam(dt);
+  if (typeof zuschauenKamera === 'function') zuschauenKamera(dt);   // Kamera folgt / Bildschirmschoner (zuschauen.js)
   render(ctx, canvas.width, canvas.height, cam);
   if (typeof drawHinlegen === 'function') drawHinlegen(dt);
-  if (perf.show) drawPerf();
+  if (typeof zuschauenZeichnen === 'function') zuschauenZeichnen();
+  if (perf.show && !document.body.classList.contains('schoner')) drawPerf();
   updateTempoButtons();
   const t2 = performance.now();
   perf.sim += (t1 - t0 - perf.sim) * 0.05;
@@ -214,6 +222,8 @@ document.getElementById('neu').addEventListener('click', e => { e.currentTarget.
 // Start: gespeicherte Kolonie laden, sonst eine neue gründen
 generateSky();
 if (!loadGame()) newColony();
+sky.forest = makeForest();   // Hintergrund passend zu den Lebensräumen
+blickKolonie = Math.max(0, kolonien.findIndex(k => k.art === 'waldameise'));
 resetCam();
 setInterval(saveGame, 20000);
 window.addEventListener('beforeunload', saveGame);

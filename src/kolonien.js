@@ -10,9 +10,12 @@
 const NEST_FELDER = ['tips', 'chambers', 'pts', 'branchStarts', 'royal', 'entranceX', 'entrances', 'dug', 'moves', 'xMin', 'xMax'];
 
 // Welche Kolonien es in einer neuen Welt gibt und wo (Anteil der Weltbreite von links)
+// Von nass nach trocken: Regenwald – Wald – Wiese – Wüste (jede Art in ihrem Lebensraum, siehe lebensraeume.js)
 const WELT_PLAN = [
-  { art: 'waldameise', lage: 0.27 },
-  { art: 'feuerameise', lage: 0.73 },
+  { art: 'bullet', lage: 0.125 },
+  { art: 'waldameise', lage: 0.375 },
+  { art: 'feuerameise', lage: 0.625 },
+  { art: 'honigameise', lage: 0.875 },
 ];
 
 const kolonien = [];
@@ -56,17 +59,19 @@ function kolonieAnlegen(art, xMin, xMax, ex) {
   return k;
 }
 
-// Hügel-Aussehen im Gebiet der Kolonie (Waldameise: Kiefernnadeln, andere: Erde)
+// Hügel-Aussehen und Lebensraum im Gebiet der Kolonie (Waldameise: Kiefernnadeln im Wald, andere: Erde)
 function huegelFestlegen(k) {
   const erde = ARTEN[k.art] && ARTEN[k.art].huegel === 'erde' ? 1 : 0;
   const a = Math.max(0, k.nest.xMin - 3), b = Math.min(W, k.nest.xMax + 3);
   world.huegel.fill(erde, a, b);
+  world.biom.fill(biomNr(lebensraumVonArt(k.art)), a, b);
 }
 
 // Neue Welt mit allen Kolonien aus WELT_PLAN; jede Königin fängt sofort an zu graben
 function neueWelt() {
   kolonien.length = 0;
   aktiveKolonie = null;
+  world.biom.fill(0);
   const xs = WELT_PLAN.map(p => Math.round(W * p.lage + rand(-25, 25)));
   generateWorld(xs);
   WELT_PLAN.forEach((p, i) => {

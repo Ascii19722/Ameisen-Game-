@@ -2,7 +2,7 @@
 
 // Die Welt ist ein Raster aus Zellen. Eine Zelle = ein Pixel der Pixel-Art.
 // Die Kamera zeigt davon einen Ausschnitt; man kann hinein- und herauszoomen.
-const W = 800;          // breit genug für zwei Kolonien nebeneinander (siehe kolonien.js)
+const W = 1600;         // vier Lebensräume mit je einer Kolonie nebeneinander (siehe kolonien.js)
 const H = 420;
 const N = W * H;
 
@@ -640,6 +640,7 @@ function finishRoom(tip) {
   if (tip.royal) world.royal = ch;
   if (tip.forQueen && world.royal && ch.cy > world.royal.cy + 15) moveRoyal(ch);
   else assignRole(ch);
+  if (typeof ereignis === 'function') ereignis('kammer', null, ch);
 }
 
 // Neue, tiefere (sicherere) Königskammer: die alte bekommt eine andere Aufgabe,
@@ -655,6 +656,7 @@ function moveRoyal(ch) {
   world.royal = ch;
   world.moves++;
   colony.moveQueen = true;
+  if (typeof ereignis === 'function') ereignis('umzug', null, ch);
 }
 
 // Die Königskammer bleibt ein eigener, ruhiger Raum: dort beginnen keine neuen Gänge

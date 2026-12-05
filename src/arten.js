@@ -16,6 +16,7 @@
 //              schaut  'rechts' oder 'links' – in welche Richtung die Ameise auf dem Bild läuft
 //              maul    wo getragenes Futter sitzt, [Anteil der Breite, Anteil der Höhe]
 //              kasten  eigene Werte je Sorte, z. B. { queen: { breite: 12 } }
+//   lebensraum  Welt, in der die Kolonie wohnt (siehe src/lebensraeume.js)
 //   huegel   'erde' = Hügel aus Erdkrümeln (sonst Kiefernnadeln wie bei der Waldameise)
 //   info     kurzer Text (für später: Infotafel in der Open World)
 const ARTEN = {
@@ -24,6 +25,7 @@ const ARTEN = {
     kurz: 'Waldameisen',
     woerter: ['waldameise', 'formica', 'rufa', 'woodant'],
     groesse: 1,
+    lebensraum: 'wald',
     // Bilder aus Claude Design (Artefakt „Ameisen: Rote Waldameise“), Ordner bilder/Waldameise.
     // Alle Sorten: 4/15 Welt-Pixel pro Bild-Pixel, damit die Größen zueinander passen (Bilder 21, 14 bzw. 25 Pixel breit).
     // So groß, dass eine Arbeiterin in einen Gang passt (vorher 0,4 – da waren sie breiter als die Gänge).
@@ -44,6 +46,13 @@ const ARTEN = {
     groesse: 0.75,
     huegel: 'erde',   // Hügel aus Erdkrümeln statt Kiefernnadeln
     farben: { front: [178, 86, 40], frontShine: [222, 136, 84], body: [92, 36, 22], shine: [150, 80, 56], leg: [130, 60, 34], far: [166, 96, 64] },
+    lebensraum: 'wiese',
+    // Bilder aus Claude Design (Artefakte „Ameisen: Feuerameise“ + „Ameisenspiel Sprites“), Ordner bilder/Feuerameise.
+    // 4/15 Welt-Pixel pro Bild-Pixel wie bei der Waldameise.
+    bild: {
+      breite: 4.0, boden: 1, schaut: 'rechts', maul: [0.9, 0.55],
+      kasten: { soldier: { breite: 3.73 }, nurse: { breite: 3.47 }, queen: { breite: 4.53 } },
+    },
     info: 'Klein, rotbraun, sticht schmerzhaft. Baut Erdhügel ohne Nadeln.',
   },
   honigameise: {
@@ -54,6 +63,12 @@ const ARTEN = {
     huegel: 'erde',
     farben: { front: [196, 138, 70], frontShine: [232, 186, 118], body: [214, 150, 40], shine: [250, 214, 120], leg: [150, 100, 52], far: [186, 140, 90] },
     form: { gW: 1.05 },
+    lebensraum: 'wueste',
+    // Bilder aus „Ameisen: Honigtopfameise“ + „Ameisenspiel Sprites“, Ordner bilder/Honigameise
+    bild: {
+      breite: 4.0, boden: 1, schaut: 'rechts', maul: [0.9, 0.55],
+      kasten: { soldier: { breite: 3.47 }, nurse: { breite: 2.93 }, queen: { breite: 4.8 } },
+    },
     info: 'Manche Arbeiterinnen speichern Honig im Hinterleib und werden zu lebenden Vorratsfässern.',
   },
   bullet: {
@@ -63,6 +78,13 @@ const ARTEN = {
     groesse: 1.8,
     huegel: 'erde',
     farben: { front: [74, 34, 22], frontShine: [128, 74, 52], body: [44, 22, 16], shine: [104, 66, 50], leg: [70, 36, 24], far: [112, 72, 54] },
+    lebensraum: 'regenwald',
+    // Bilder aus „Ameisen: Bullet Ant“ + „Ameisenspiel Sprites“, Ordner bilder/Bullet. Die Bilder sind sehr fein
+    // gezeichnet (doppelt so viele Pixel), darum nur 0,15 Welt-Pixel pro Bild-Pixel – sonst passen sie nicht in die Gänge.
+    bild: {
+      breite: 6.3, boden: 1, schaut: 'rechts', maul: [0.92, 0.6],
+      kasten: { soldier: { breite: 7.05 }, nurse: { breite: 4.8 }, queen: { breite: 6.9 } },
+    },
     info: 'Riesig, schwarzrot, hat den schmerzhaftesten Stich aller Insekten.',
   },
 };

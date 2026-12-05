@@ -367,6 +367,7 @@ function drawAnts(g, cam, cw, ch) {
   bildDt = letztesBild ? Math.min(0.1, (jetzt - letztesBild) / 1000) : 1 / 60;
   letztesBild = jetzt;
   fuerJedeKolonie(() => drawAntsEiner(g, cam, cw, ch));
+  if (typeof drawHochzeit === 'function') drawHochzeit(g, cam, cw, ch, jetzt);
 }
 function drawAntsEiner(g, cam, cw, ch) {
   const now = performance.now();

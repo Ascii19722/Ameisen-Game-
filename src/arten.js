@@ -129,4 +129,6 @@ const ANIMATIONEN = {
   kaempfen: { name: 'Kämpfen', woerter: ['kaempfen', 'kampf', 'angriff', 'angreifen', 'attack', 'fight', 'beissen', 'bite', 'stechen', 'sting'] },
   fressen: { name: 'Fressen', woerter: ['fressen', 'essen', 'eat', 'feed', 'fuettern'] },
   tot: { name: 'Tot', woerter: ['tot', 'dead', 'death', 'sterben', 'leiche'] },
+  fliegen: { name: 'Fliegen', woerter: ['fliegen', 'flug', 'abflug', 'fly', 'flying', 'flight'] },
+  abwerfen: { name: 'Flügel abwerfen', woerter: ['abwerfen', 'dealate'] },
 };

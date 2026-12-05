@@ -107,7 +107,9 @@ function step(dt) {
     updateColony(dt);
     updateEnemies(dt);
     if (typeof honigSchritt === 'function') honigSchritt(dt);
+    if (typeof hochzeitKolonie === 'function') hochzeitKolonie(dt);
   });
+  if (typeof hochzeitSchritt === 'function') hochzeitSchritt(dt);   // Hochzeitsflug (hochzeitsflug.js)
   updateSky(dt);
   if (typeof lebenSchritt === 'function') lebenSchritt(dt);   // Bodentiere (leben.js)
 }

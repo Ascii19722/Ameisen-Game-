@@ -66,6 +66,7 @@ function saveGame() {
       },
       kolonien: liste,
       sky: { time: sky.time, day: sky.day },
+      gruendungen: typeof hochzeitSpeichern === 'function' ? hochzeitSpeichern() : [],
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     return true;
@@ -141,6 +142,7 @@ function loadGame() {
   markAllDirty();
   sky.time = data.sky.time;
   sky.day = data.sky.day;
+  if (typeof hochzeitLaden === 'function') hochzeitLaden(data.gruendungen);
   return true;
 }
 
@@ -241,4 +243,5 @@ function newColony() {
   generateSky();
   sky.time = 0.4;
   sky.day = 1;
+  if (typeof hochzeitLaden === 'function') hochzeitLaden([]);
 }

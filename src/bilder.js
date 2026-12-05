@@ -89,7 +89,8 @@ function bilderLaden() {
     if (e.typ === 'unbekannt') continue;
     e.img = new Image();
     e.img.onerror = () => { e.fehler = 'Datei konnte nicht geladen werden'; };
-    e.img.src = e.url;
+    // Online-Version (Artefakt): Bilder können gebündelt in bilder/paket_*.js liegen
+    e.img.src = (window.BILDER_PAKET && window.BILDER_PAKET[e.datei]) || e.url;
     if (e.typ === 'ameise') {
       const a = BILDER.ameisen[e.art] || (BILDER.ameisen[e.art] = {});
       const k = a[e.kaste] || (a[e.kaste] = {});

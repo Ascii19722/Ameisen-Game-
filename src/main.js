@@ -30,14 +30,19 @@ function clampCam() {
   cam.x = hw * 2 >= W ? W / 2 : Math.max(hw, Math.min(W - hw, cam.x));
   cam.y = hh * 2 >= H ? H / 2 : Math.max(hh, Math.min(H - hh, cam.y));
 }
+let blickKolonie = 0;   // Taste K: zur nächsten Kolonie (nächster Lebensraum) springen
+function naechsteKolonie() {
+  if (!kolonien.length) return;
+  blickKolonie = (blickKolonie + 1) % kolonien.length;
+  cam.x = kolonien[blickKolonie].nest.entranceX;
+  clampCam();
+}
 function resetCam() {
   cam.zoom = canvas.width / 320;           // Start: Ausschnitt wie früher, Eingang und Nest im Blick
   cam.x = world.entranceX;
-  if (kolonien.length > 1) {               // mehrere Kolonien: alle Eingänge im Blick
-    const xs = kolonien.map(k => k.nest.entranceX);
-    const a = Math.min(...xs), b = Math.max(...xs);
-    cam.x = (a + b) / 2;
-    cam.zoom = canvas.width / (b - a + 140);
+  if (kolonien.length > 1) {               // mehrere Kolonien: Blick auf die Kolonie, die gerade gewählt ist
+    cam.x = kolonien[blickKolonie % kolonien.length].nest.entranceX;
+    cam.zoom = canvas.width / 420;
   }
   cam.y = SURFACE_Y + 30;
   clampCam();
@@ -78,6 +83,7 @@ window.addEventListener('keydown', e => {
   if (e.key === '+' || e.key === '=') zoomAt(1.25, canvas.width / 2, canvas.height / 2);
   if (e.key === '-') zoomAt(0.8, canvas.width / 2, canvas.height / 2);
   if (e.key === '0') resetCam();
+  if (e.key === 'k' || e.key === 'K') naechsteKolonie();
   if (e.key === 'n' || e.key === 'N') askNewColony();
   if (e.key === 'i' || e.key === 'I') perf.show = !perf.show;
   keys.add(e.key.toLowerCase());
@@ -166,7 +172,7 @@ function drawHud() {
   // Tastenhilfe klein unten links
   ctx.font = `${Math.round(13 * u)}px system-ui, sans-serif`;
   ctx.fillStyle = 'rgba(60, 45, 35, 0.6)';
-  ctx.fillText('Mausrad/+−: Zoom · Ziehen/Pfeile/WASD: verschieben · 0: zurück · N: neue Welt · Leertaste: Pause · 1–5: Tempo · F: Vollbild · M: Ton · I: Leistung · H: Hinlegen',
+  ctx.fillText('Mausrad/+−: Zoom · Ziehen/Pfeile/WASD: verschieben · 0: zurück · K: nächste Kolonie · N: neue Welt · Leertaste: Pause · 1–5: Tempo · F: Vollbild · M: Ton · I: Leistung · H: Hinlegen',
     16 * u, canvas.height - 14 * u);
 }
 
@@ -262,6 +268,8 @@ document.getElementById('neu').addEventListener('click', e => { e.currentTarget.
 // Start: gespeicherte Kolonie laden, sonst eine neue gründen
 generateSky();
 if (!loadGame()) newColony();
+sky.forest = makeForest();   // Hintergrund passend zu den Lebensräumen
+blickKolonie = Math.max(0, kolonien.findIndex(k => k.art === 'waldameise'));
 resetCam();
 setInterval(saveGame, 20000);
 window.addEventListener('beforeunload', saveGame);

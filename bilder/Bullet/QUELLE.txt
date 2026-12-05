@@ -1,0 +1,9 @@
+Woher diese Bilder kommen
+=========================
+Aus Claude Design (Sammys gewählte Entwürfe):
+  - Laufen + Pflegerin: Artefakt „Ameisen: Bullet“ (bzw. Honigtopfameise / Bullet Ant), Seite „AnimSeite“
+  - Graben, Ruhen (= Stehen), Wache, Angriff, Tod: Artefakt „Ameisenspiel Sprites“, Seite „Grundset“
+Die GIFs wurden in Einzelbilder zerlegt, auf 1 Bild-Pixel = 1 Pixel verkleinert, der Hintergrund
+durchsichtig gemacht und je Sorte auf eine gleich große Leinwand gesetzt (Füße unten, schaut nach rechts).
+Königin: Laufen/Stehen = „graben“ aus dem Grundset (ohne Flügel – im Nest hat die Königin keine Flügel mehr).
+Größe/Maul: src/arten.js → bild

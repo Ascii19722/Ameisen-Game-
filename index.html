@@ -45,6 +45,14 @@
     .balken div { height: 100%; border-radius: 99px; background: var(--akzent); transition: width 0.6s; }
     #hudAngriff { margin-top: 9px; padding: 4px 10px; border-radius: 9px; background: var(--rot); color: #fff4ea;
       font: 800 13px system-ui, sans-serif; text-align: center; animation: puls 1s ease-in-out infinite alternate; }
+    #hudWetter { margin-top: 6px; font: 600 13px system-ui, sans-serif; color: var(--leise); }
+    #hudWasser { margin-top: 9px; padding: 4px 10px; border-radius: 9px; background: #3f78b0; color: #f0f8ff;
+      font: 800 13px system-ui, sans-serif; text-align: center; animation: puls 1s ease-in-out infinite alternate; }
+    #hudWasser.winter { background: #6f86a8; animation: none; }
+    #wetterMeldung { position: fixed; left: 50%; top: 96px; transform: translate(-50%, -8px); padding: 10px 22px;
+      border-radius: 99px; font: 800 18px system-ui, sans-serif; opacity: 0; pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s; }
+    #wetterMeldung.an { opacity: 1; transform: translate(-50%, 0); }
     @keyframes puls { from { opacity: 0.75; } to { opacity: 1; } }
 
     /* ===== Leiste oben rechts: Tempo, Hinlegen, Ton, Menü ===== */
@@ -243,6 +251,7 @@
   <!-- Anzeige oben links (wird von src/menue.js gefüllt) -->
   <div id="hud" class="karte">
     <div id="hudKopf"><span id="hudUhr"></span><span id="hudTempo" class="chip"></span></div>
+    <div id="hudWetter" title="Jahreszeit und Wetter (R: Wetter wechseln, J: nächste Jahreszeit)"></div>
     <div id="hudZahlen">
       <div><b id="hzAmeisen">0</b><small>🐜 Ameisen</small></div>
       <div><b id="hzBrut">0</b><small>🥚 Brut</small></div>
@@ -250,6 +259,7 @@
     </div>
     <div id="hudKolonien"></div>
     <div id="hudAngriff" hidden>⚔️ Angriff aufs Nest!</div>
+    <div id="hudWasser" hidden></div>
   </div>
 
   <!-- Leiste oben rechts -->
@@ -286,6 +296,9 @@
     <button id="mTagebuch"><span class="ico">📖</span><span>Tagebuch<small>Was in den Nestern passiert</small></span><kbd>T</kbd></button>
     <button id="mSchoner"><span class="ico">🌙</span><span>Bildschirmschoner<small>Ohne Leisten, Kamera fährt von selbst</small></span><kbd>B</kbd></button>
     <button id="mSchonerAuto"><span class="ico">⏰</span><span>Schoner von selbst<small>nach 3 Minuten ohne Maus</small></span><kbd id="mSchonerAutoText">Aus</kbd></button>
+    <h3>🌦️ WETTER</h3>
+    <button id="mWetter"><span class="ico">🌧️</span><span>Wetter wechseln<small>Klar, Wolken, Regen, Gewitter, Schnee</small></span><kbd>R</kbd></button>
+    <button id="mJahreszeit"><span class="ico">🍂</span><span>Nächste Jahreszeit<small>Frühling, Sommer, Herbst, Winter</small></span><kbd>J</kbd></button>
     <hr>
     <h3>🛠️ WERKZEUGE</h3>
     <button id="editor"><span class="ico">🏗️</span><span>Bau-Editor<small>Nest selbst malen</small></span></button>
@@ -324,6 +337,7 @@
     <div id="schonerBlende"></div>
   </div>
 
+  <div id="wetterMeldung" class="karte"></div>
   <div id="tipp" class="karte" title="Alle Tasten anzeigen">⌨️ <kbd>?</kbd> Tasten · <kbd>V</kbd> Menü</div>
 
   <!-- Fenster: Tastenhilfe -->
@@ -350,6 +364,8 @@
         <div><h4>🖐️ MITSPIELEN</h4>
           <div><span>Hinlege-Modus</span><kbd>H</kbd></div>
           <div><span>Hinlegen</span><kbd>Klick</kbd></div>
+          <div><span>Wetter wechseln</span><kbd>R</kbd></div>
+          <div><span>Nächste Jahreszeit</span><kbd>J</kbd></div>
           <div><span>Neue Welt</span><kbd>N</kbd></div></div>
         <div><h4>⚙️ SONSTIGES</h4>
           <div><span>Menü</span><kbd>V</kbd></div>
@@ -386,6 +402,9 @@
   <script src="src/honigtoepfe.js"></script>
   <script src="src/hochzeitsflug.js"></script>
   <script src="src/leben.js"></script>
+  <script src="src/wetter.js"></script>
+  <script src="src/wasser.js"></script>
+  <script src="src/tiere.js"></script>
   <script src="src/save.js"></script>
   <script src="src/main.js"></script>
   <script src="src/hinlegen.js"></script>

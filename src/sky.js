@@ -410,8 +410,14 @@ function drawMoon(g, t) {
 
 // Wolken und Wald liegen vor dem Himmel, aber hinter dem Boden.
 function drawSkyForeground(g) {
-  for (const c of sky.clouds) g.drawImage(c.img, Math.round(c.x), Math.round(c.y));
-  g.drawImage(sky.forest, 0, 0);
+  if (typeof wetterWaldZeichnen !== 'function') {   // z. B. im Bau-Editor ohne Wetter
+    for (const c of sky.clouds) g.drawImage(c.img, Math.round(c.x), Math.round(c.y));
+    g.drawImage(sky.forest, 0, 0);
+    return;
+  }
+  for (const c of sky.clouds) wetterWolkenZeichnen(g, c);   // bei Regen dunkel (wetter.js)
+  tiereHinten(g);                                           // ferne Vogelschwärme (tiere.js)
+  wetterWaldZeichnen(g);                                    // Wald je Jahreszeit (wetter.js)
 }
 
 // Tageslicht über alles legen, was schon auf g gezeichnet ist (nicht über den Himmel).

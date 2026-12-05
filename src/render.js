@@ -279,7 +279,7 @@ const itemScale = it => {
   if (it.kind === 'larva') return k * (0.7 + 0.4 * Math.min(1, it.fed / LARVA_FEEDS));
   if (it.kind === 'cocoon') return k;
   // Futter größer zeichnen, damit der Vorrat gut zu sehen ist
-  return it.kind === 'leaf' || it.kind === 'petal' || it.kind === 'seed' || it.kind === 'meat' ? 1.6 : 1;
+  return it.kind === 'leaf' || it.kind === 'petal' || it.kind === 'seed' || it.kind === 'meat' || it.kind === 'honig' ? 1.6 : 1;
 };
 
 // Eigenes Bild zeichnen: verkleinert mit Glättung (sieht bei großen Zeichnungen besser aus),
@@ -465,8 +465,15 @@ function render(screenCtx, cw, ch, cam) {
   sceneCtx.drawImage(terrain, 0, 0);
   drawSources(sceneCtx);
   if (typeof lebenZeichnen === 'function') lebenZeichnen(sceneCtx);   // Regenwürmer, Engerlinge, Staub (leben.js)
+  if (typeof wetterBildSchritt === 'function') {
+    wetterBildSchritt();
+    wasserZeichnen(sceneCtx);    // Wasser in den Gängen (wasser.js)
+    wetterBoden(sceneCtx);       // nasse Erde, Schneedecke (wetter.js)
+    tiereVorne(sceneCtx);        // Blattläuse, Marienkäfer, Vögel, Blätter (tiere.js)
+  }
   applyLight(sceneCtx, W, H);
   drawSkyBackground(offCtx, performance.now());
+  if (typeof wetterHimmel === 'function') wetterHimmel(offCtx);   // Regenwolken-Decke
   offCtx.drawImage(scene, 0, 0);
 
   screenCtx.fillStyle = '#140d08';
@@ -483,6 +490,7 @@ function render(screenCtx, cw, ch, cam) {
     spriteTint = light[3] <= 0.005 ? null : light;
     drawAnts(screenCtx, cam, cw, ch);
     spriteTint = null;
+    renderVorne(screenCtx, cw, ch, cam);
     return;
   }
   if (antLayer.width !== cw || antLayer.height !== ch) { antLayer.width = cw; antLayer.height = ch; }
@@ -490,6 +498,14 @@ function render(screenCtx, cw, ch, cam) {
   drawAnts(antCtx, cam, cw, ch);
   applyLight(antCtx, cw, ch);
   screenCtx.drawImage(antLayer, 0, 0);
+  renderVorne(screenCtx, cw, ch, cam);
+}
+
+// Über allem: Regen, Schnee, Blitze, Glühwürmchen
+function renderVorne(g, cw, ch, cam) {
+  if (typeof wetterVorne !== 'function') return;
+  gluehZeichnen(g, cw, ch, cam);
+  wetterVorne(g, cw, ch, cam);
 }
 
 // Gibt es eigene Ameisen- oder Pflanzenbilder?

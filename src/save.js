@@ -67,6 +67,7 @@ function saveGame() {
       kolonien: liste,
       sky: { time: sky.time, day: sky.day },
       gruendungen: typeof hochzeitSpeichern === 'function' ? hochzeitSpeichern() : [],
+      wetter: typeof wetterSpeichern === 'function' ? wetterSpeichern() : null,
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     return true;
@@ -143,6 +144,7 @@ function loadGame() {
   sky.time = data.sky.time;
   sky.day = data.sky.day;
   if (typeof hochzeitLaden === 'function') hochzeitLaden(data.gruendungen);
+  if (data.wetter && typeof wetterLaden === 'function') wetterLaden(data.wetter);
   return true;
 }
 

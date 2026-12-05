@@ -148,6 +148,8 @@ function decide(a) {
   a.escortOf = null;
   if (a.job) { dropLoad(a); endJob(a); }
   if (a.caste === 'queen') { queenDecide(a); return; }
+  // Winterruhe (wetter.js): ab in die tiefste Kammer und schlafen – außer es brennt (Feinde, Wasser)
+  if (!enemies.length && typeof winterRuhe === 'function' && !(wasserZellen.length && Math.random() < 0.5) && winterRuhe(a)) return;
   if (a.caste === 'soldier') { soldierDecide(a); return; }
   // Feind im Nest in der Nähe? Arbeiterinnen helfen bei der Verteidigung.
   if (a.caste === 'worker' && enemies.length && Math.random() < 0.5 && attackEnemy(a, 25)) return;
@@ -185,6 +187,7 @@ const inRoyal = a => world.royal && Math.abs(a.x - world.royal.cx) < 12 && Math.
 
 // Die Königin zieht in ihre Kammer, sobald es eine gibt, und bleibt dort
 function queenDecide(a) {
+  if (typeof koeniginFlucht === 'function' && koeniginFlucht(a)) return;   // Wasser in der Königskammer (wasser.js)
   const r = world.royal;
   if (r) {
     if (!inRoyal(a)) {
@@ -446,6 +449,12 @@ function moveAlong(a, dt) {
   if (a.caste !== 'queen' && !a.foe && Math.random() < dt * 0.05) { a.pause = rand(0.2, 0.7); return 'moving'; }
   // Tempo schwankt weich (losflitzen, langsamer werden) – wie echte Ameisen, nicht wie Roboter
   let step = a.speed * dt * (0.8 + 0.34 * (0.5 + 0.5 * Math.sin(world.time * 2.1 + (a.ph || 0))));
+  if (typeof wasser !== 'undefined') {
+    if (wasser[a.y * W + a.x]) step *= 0.5;                                  // im Wasser geht es langsam
+    const ruhe = ruheCache[a.art];
+    if (ruhe) step *= 1 - 0.45 * ruhe;                                       // Kälte macht langsam
+  }
+  if (a.state === 'flieht') step *= 1.6;                                     // vor dem Vogel flüchten
   while (step > 0 && a.pi < a.path.length) {
     const next = a.path[a.pi];
     if (world.cells[next] !== AIR) return 'blocked';

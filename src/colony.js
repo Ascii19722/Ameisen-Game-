@@ -15,8 +15,8 @@ const MAX_ANTS = 1000;        // für alle Kolonien zusammen (sie teilen sich di
 const maxAnts = () => MAX_ANTS / Math.max(1, typeof kolonien === 'undefined' ? 1 : kolonien.length);
 
 // Platz am Kammerboden in Welt-Pixeln: Abstand nebeneinander und Höhe beim Stapeln
-const ITEM_W = { egg: 2, larva: 4, cocoon: 4, leaf: 3, petal: 3, seed: 3, meat: 3, crumb: 2, shell: 3, corpse: 4 };
-const ITEM_H = { egg: 0.8, larva: 0.9, cocoon: 1.6, leaf: 1.1, petal: 1.1, seed: 1.1, meat: 1.2, crumb: 0.6, shell: 0.9, corpse: 1 };
+const ITEM_W = { honig: 2, egg: 2, larva: 4, cocoon: 4, leaf: 3, petal: 3, seed: 3, meat: 3, crumb: 2, shell: 3, corpse: 4 };
+const ITEM_H = { honig: 0.9, egg: 0.8, larva: 0.9, cocoon: 1.6, leaf: 1.1, petal: 1.1, seed: 1.1, meat: 1.2, crumb: 0.6, shell: 0.9, corpse: 1 };
 
 // Tote Insekten an der Oberfläche: zu schwer für eine Ameise, mehrere tragen sie gemeinsam zum Eingang
 const PREY = {
@@ -163,20 +163,27 @@ function roomFor(role) {
   const r = bestRole(role);
   if (!r) return null;
   const warm = warmRoom(r);
-  if (warm) return warm;
+  if (warm && !warm.nass) return warm;
   let best = null, bn = Infinity;
   for (const c of world.chambers) {
-    if (c.role !== r) continue;
+    if (c.role !== r || c.nass) continue;   // Kammern unter Wasser (wasser.js) nicht nehmen
     const n = colony.food.filter(f => f.room === c).length + colony.brood.filter(b => b.room === c).length + Math.random();
     if (n < bn) { bn = n; best = c; }
   }
+  // Alle passenden Kammern stehen unter Wasser: Notquartier in der höchsten trockenen Kammer
+  if (!best) for (const c of world.chambers) if (!c.nass && c.role !== 'waste' && (!best || c.floor < best.floor)) best = c;
   return best;
 }
 function misplaced(item) {
   if (isWaste(item)) return !item.dumped && (!bestRole('waste') || !item.room || item.room.role !== 'waste');
-  if (!item.room || item.room.role !== bestRole(roleOf(item))) return true;
+  if (typeof imWasser === 'function' && imWasser(item)) return true;   // liegt im Wasser: retten!
+  const role = bestRole(roleOf(item));
+  if (!item.room || item.room.role !== role) {
+    // Im Notquartier bleiben, solange die richtigen Kammern unter Wasser stehen
+    return !(item.room && !item.room.nass && typeof alleNass === 'function' && alleNass(role));
+  }
   const warm = warmRoom(item.room.role);
-  return !!warm && warm !== item.room;
+  return !!warm && !warm.nass && warm !== item.room;
 }
 
 // Abfall entsteht beim Fressen (Reste) und beim Schlüpfen (leere Kokonhülle)
@@ -318,6 +325,12 @@ function colonyTask(a) {
   const nurse = a.caste === 'nurse';
   if (a.caste === 'soldier') return preyTask(a);
   const queen = colony.queen;
+  // 0. Brut liegt im Wasser (Regen, siehe wasser.js): sofort retten
+  if (typeof imWasser === 'function' && wasserZellen.length) {
+    const b = pickRandom(colony.brood, it => !it.by && !it.claim && !it.feeder && imWasser(it));
+    if (b) { const room = roomFor(roleOf(b)); if (room && startJob(a, { type: 'move', item: b, room })) return true; }
+  }
+  const ruhe = typeof ruheGrad === 'function' ? ruheGrad(colony.art) : 0;
   // 1. Die Königin hat Hunger
   const feeders = colony.jobs.queen || 0;
   if (queen && colony.queenFood < 3 && feeders < (colony.queenFood < 1 ? 3 : 2)) {
@@ -335,7 +348,7 @@ function colonyTask(a) {
     if (f && startJob(a, { type: 'larva', item: f, larva: l })) return true;
   }
   if (nurse) return false;
-  if (Math.random() < 0.7 && preyTask(a)) return true;
+  if (ruhe < 0.5 && Math.random() < 0.7 && preyTask(a)) return true;
   // Abfall wegräumen
   if (Math.random() < 0.4) {
     const w = pickRandom(colony.waste, it => !it.by && !it.claim && misplaced(it));
@@ -349,7 +362,10 @@ function colonyTask(a) {
     const f = pickRandom(colony.food, it => !it.by && !it.claim && misplaced(it));
     if (f) { const room = roomFor('food'); if (room && startJob(a, { type: 'move', item: f, room })) return true; }
   }
-  // 5. Futter holen, wenn der Vorrat knapp ist
+  // Blattläuse melken (tiere.js): Honigtau für die Vorratskammer
+  if (typeof melkAufgabe === 'function' && melkAufgabe(a)) return true;
+  // 5. Futter holen, wenn der Vorrat knapp ist (im Winter nicht: draußen ist es zu kalt)
+  if (ruhe >= 0.5) return false;
   const foragers = colony.jobs.forage || 0;
   if (foodCount() + foragers < foodTarget() && foragers < Math.ceil(ants.length * 0.35) && Math.random() < 0.8) {
     const list = colony.sources.filter(s => s.amount > 0);
@@ -439,10 +455,12 @@ function jobArrive(a) {
     return;
   }
   if (j.phase === 'fetch') {
-    const ok = j.source ? j.source.amount > 0 : (listOf(j.item).includes(j.item) && !j.item.by && j.item.claim === a);
+    const ok = j.type === 'melken' ? j.source.laeuse > 0 && j.source.amount > 0
+      : j.source ? j.source.amount > 0 : (listOf(j.item).includes(j.item) && !j.item.by && j.item.claim === a);
     if (!ok) { endJob(a); decide(a); return; }
     a.state = 'pick';
-    a.timer = j.source ? rand(1, 1.6) : 0.4;   // Blatt abschneiden dauert länger
+    a.timer = j.type === 'melken' ? rand(2.2, 3.4) : j.source ? rand(1, 1.6) : 0.4;   // Blatt abschneiden / melken dauert länger
+    if (j.type === 'melken') { j.source.melkBis = world.time + a.timer; a.mx = j.source.x - a.x; a.my = -1; }
     if (!j.source) { a.mx = j.item.x - a.x; a.my = j.item.y - a.y; }
   } else {
     a.state = 'give';
@@ -455,8 +473,11 @@ function jobTimer(a) {
   if (a.state === 'pick') {
     if (j.source) {
       if (j.source.amount <= 0) { endJob(a); decide(a); return; }
-      j.source.amount--;
-      a.load = { kind: PFLANZEN[j.source.kind].futter, x: a.x, y: a.y, room: null, lvl: 0, by: a, claim: null };
+      if (j.type === 'melken') a.load = { kind: 'honig', x: a.x, y: a.y, room: null, lvl: 0, by: a, claim: null };   // Honigtau-Tropfen
+      else {
+        j.source.amount--;
+        a.load = { kind: PFLANZEN[j.source.kind].futter, x: a.x, y: a.y, room: null, lvl: 0, by: a, claim: null };
+      }
       j.room = roomFor('food');
       if (!j.room) { a.load = null; endJob(a); decide(a); return; }
     } else {
@@ -497,8 +518,10 @@ function jobTimer(a) {
 
 function updateColony(dt) {
   const queen = colony.queen;
+  // Winterruhe (wetter.js): die Königin isst weniger und legt keine Eier, Brut wächst kaum
+  const ruhe = typeof ruheGrad === 'function' ? ruheGrad(colony.art) : 0;
   if (world.royal && queen) {
-    colony.eatTimer -= dt;
+    colony.eatTimer -= dt * (1 - 0.7 * ruhe);
     if (colony.eatTimer <= 0) { colony.eatTimer = QUEEN_EAT; colony.queenFood = Math.max(0, colony.queenFood - 1); }
     colony.layTimer -= dt;
     const r = world.royal;
@@ -507,7 +530,7 @@ function updateColony(dt) {
       colony.layTimer = LAY_GAP * rand(0.8, 1.2);
       // Nur so viel Brut, wie die Kolonie ernähren kann: ist der Vorrat unter 40 %, legt sie keine Eier
       const enoughFood = !colony.foodCap || foodCount() >= colony.foodCap * 0.4;
-      if (colony.queenFood > 0.5 && enoughFood && colony.brood.length < 6 + ants.length * 0.5 && ants.length < maxAnts()) {
+      if (ruhe < 0.5 && colony.queenFood > 0.5 && enoughFood && colony.brood.length < 6 + ants.length * 0.5 && ants.length < maxAnts()) {
         colony.queenFood -= 0.25;
         const egg = { kind: 'egg', caste: chooseCaste(), age: 0, fed: 0, lastFed: -999, by: null, claim: null, feeder: null, ph: Math.random() * 8 };
         colony.brood.push(egg);
@@ -520,7 +543,7 @@ function updateColony(dt) {
   for (let k = colony.brood.length - 1; k >= 0; k--) {
     const b = colony.brood[k];
     if (b.by) continue;   // getragene Brut wartet
-    b.age += dt;
+    b.age += dt * (1 - 0.85 * ruhe);
     if (b.kind === 'egg' && b.age >= EGG_TIME) {
       b.kind = 'larva'; b.age = 0; b.fed = 0; b.lastFed = -999;
     } else if (b.kind === 'larva' && b.fed >= LARVA_FEEDS && b.age >= LARVA_MIN_AGE && !b.feeder && !b.claim) {
@@ -543,7 +566,7 @@ function updateColony(dt) {
     w.age += dt;
     if ((w.dumped && w.age > 400) || (w.room && w.age > 1500)) { liftItem(w); colony.waste.splice(k, 1); }
   }
-  updatePrey(dt);
+  if (ruhe < 0.5) updatePrey(dt);
   colony.capTimer -= dt;
   if (colony.capTimer <= 0) { colony.capTimer = 5; colony.foodCap = foodCapacity(); }
   // Verschüttete Dinge (z. B. unter dem Sandhügel) kommen wieder nach oben
@@ -565,7 +588,7 @@ function updateColony(dt) {
   // Abgeerntete Pflanzen verschwinden, neue wachsen nach
   colony.sources = colony.sources.filter(s => s.amount > 0 || ants.some(a => a.job && a.job.source === s));
   colony.sourceTimer += dt;
-  if (colony.sourceTimer > 25 && colony.sources.length < 8) { colony.sourceTimer = 0; addSource(); }
+  if (colony.sourceTimer > 25 && colony.sources.length < 8 && ruhe < 0.5) { colony.sourceTimer = 0; addSource(); }
 }
 
 // Tote Insekten: tauchen ab und zu auf; sind genug Helferinnen da, wandert die Beute zum Eingang.

@@ -45,6 +45,16 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
   nach 3 Min.“). Das Spiel meldet Ereignisse über `ereignis(typ, ameise, a, b)` (Aufrufe in colony.js, ants.js,
   enemies.js, world.js – immer mit `typeof ereignis === 'function'` absichern).
 - `src/leben.js` – Bodentiere nur zum Anschauen (Regenwürmer, Engerlinge) + Staub beim Graben; in Welt-Auflösung in die Szene gemalt
+- `src/wetter.js` – WETTER + JAHRESZEITEN: je Lebensraum eigenes Wetter (klar/wolken/regen/gewitter/schnee, WETTER_CHANCEN),
+  Jahreszeiten aus sky.day (JAHRESZEIT_TAGE = 2), Wald im Hintergrund je Jahreszeit umgefärbt (waldFassungenBauen),
+  Schneedecke, nasse Erde, Regen/Schnee/Blitz in Bildschirm-Auflösung (wetterVorne), Regenton + Donner,
+  Winterruhe (ruheGrad/winterRuhe: Ameisen schlafen in der tiefsten Kammer, Königin legt nicht, Brut wächst kaum).
+  Taste R = Wetter wechseln, J = nächste Jahreszeit (auch im V-Menü).
+- `src/wasser.js` – Regenwasser im Nest (Fall-Sand-Regel, Raster `wasser`): läuft bei starkem Regen in die Eingänge,
+  sammelt sich unten, nasse Kammern (c.nass) werden gemieden, Brut wird gerettet (colony.js), Königin flieht nach oben.
+- `src/tiere.js` – Blattläuse an den Futterpflanzen (Job 'melken' → Honigtau-Tropfen, Item 'honig'), Marienkäfer
+  (fressen Läuse, fliehen vor Ameisen), Vögel (Schwärme + landende Vögel je Lebensraum, Ameisen flüchten, selten
+  wird eine gefressen), Glühwürmchen, Herbstblätter, Blütenblätter, Schmetterlinge.
 - `src/sound.js` – Sound (Web-Audio, keine Dateien): liest nur den Spielzustand. Wind + Klangteppich, Vögel (Tag),
   Grillen (Nacht), Krabbeln/Graben/Kampf der Ameisen im Bild (lauter beim Reinzoomen, links/rechts). Knopf 🔊 +
   Schieber oben rechts, Taste M = stumm; Einstellung in localStorage (`ameisen-sim-sound`).

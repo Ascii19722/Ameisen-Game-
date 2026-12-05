@@ -34,8 +34,9 @@ for (const [key, d] of Object.entries(HINLEGEN)) {
   leiste.appendChild(b);
 }
 const hinlegeKnopf = document.getElementById('hinlegen');
+const hinlegeBox = document.getElementById('hinlegeBox') || leiste;
 function zeigeLeiste() {
-  leiste.style.display = hinlegen.an ? 'flex' : 'none';
+  hinlegeBox.style.display = hinlegen.an ? 'flex' : 'none';
   hinlegeKnopf.classList.toggle('an', hinlegen.an);
   leiste.querySelectorAll('button').forEach(b => b.classList.toggle('an', b.dataset.was === hinlegen.was));
   canvas.style.cursor = hinlegen.an ? 'crosshair' : 'grab';
@@ -186,22 +187,30 @@ function drawHinlegen(dt) {
     ctx.font = `${Math.round(34 * u)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.globalAlpha = 0.75;
+    // kleiner Ring zeigt genau die Stelle, an der es landet
+    ctx.strokeStyle = 'rgba(255, 246, 234, 0.9)';
+    ctx.lineWidth = 2 * u;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 7 * u, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.8;
     ctx.fillText(HINLEGEN[hinlegen.was].emoji, sx, sy - 30 * u);
     ctx.globalAlpha = 1;
     ctx.textBaseline = 'alphabetic';
   }
-  const text = hinlegen.meldungZeit > 0 ? hinlegen.meldung : 'HINLEGE-MODUS · Klicken = hinlegen · Ziehen = verschieben · H oder Esc = aus';
-  ctx.font = `600 ${Math.round(16 * u)}px system-ui, sans-serif`;
-  const w = ctx.measureText(text).width + 32 * u, h = 34 * u;
-  const bx = canvas.width / 2 - w / 2, by = canvas.height - 205 * u;
-  ctx.fillStyle = 'rgba(240, 233, 220, 0.94)';
-  roundRect(bx, by, w, h, 8 * u);
-  ctx.fill();
-  ctx.fillStyle = '#3e3128';
-  ctx.textAlign = 'center';
-  ctx.fillText(text, canvas.width / 2, by + 22 * u);
-  ctx.textAlign = 'left';
+  zeigeTipp();
+}
+
+// Tipp über der Leiste (HTML): kurze Meldung nach dem Hinlegen, sonst die Bedienung.
+// Nur ändern, wenn sich der Text ändert (spart dem Browser Arbeit).
+const hinlegeTipp = document.getElementById('hinlegeTipp');
+function zeigeTipp() {
+  if (!hinlegeTipp) return;
+  const meldung = hinlegen.meldungZeit > 0;
+  const text = meldung ? hinlegen.meldung
+    : `${HINLEGEN[hinlegen.was].emoji} ${HINLEGEN[hinlegen.was].name} · Klicken = hinlegen · Ziehen = verschieben · H oder Esc = aus`;
+  if (hinlegeTipp.textContent !== text) hinlegeTipp.textContent = text;
+  hinlegeTipp.classList.toggle('meldung', meldung);
 }
 
 window.sim.legeHin = legeHin;

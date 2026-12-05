@@ -235,6 +235,7 @@ const ITEM_SPR = 32;
 const PREY_SCALE = 2.4;
 const ITEM_SCALE = SPRITE_RES * 1.4;
 const BC = {
+  honig: [238, 172, 40], honigD: [184, 112, 24], honigL: [255, 236, 150],
   cream: [244, 232, 200], creamD: [214, 198, 160], white: [255, 252, 240],
   larva: [246, 232, 190], larvaD: [214, 192, 140], larvaHead: [150, 110, 70], mouth: [90, 60, 40],
   coc: [244, 236, 214], cocD: [208, 194, 160],
@@ -246,7 +247,7 @@ const BC = {
   hopper: [110, 150, 60], hopperD: [74, 110, 40], hopperL: [168, 198, 100],
 };
 // Halbe Höhe in Einheiten: damit liegt das Ding mit der Unterseite auf dem Boden
-const ITEM_HALF = { egg: 0.3, larva: 0.42, cocoon: 0.62, leaf: 0.3, petal: 0.28, seed: 0.28, meat: 0.3, crumb: 0.22, shell: 0.45, corpse: 0.45, beetle: 0.72 * PREY_SCALE, grasshopper: 0.52 * PREY_SCALE };
+const ITEM_HALF = { honig: 0.26, egg: 0.3, larva: 0.42, cocoon: 0.62, leaf: 0.3, petal: 0.28, seed: 0.28, meat: 0.3, crumb: 0.22, shell: 0.45, corpse: 0.45, beetle: 0.72 * PREY_SCALE, grasshopper: 0.52 * PREY_SCALE };
 
 function drawLarva(g, ph) {   // Stil L4: gelblich, Ringe, kleiner Kopf, windet sich
   const n = 7, bend = 0.35 + Math.sin(ph) * 0.35, head = Math.sin(ph * 1.7) * 0.3, k = 1.1, segL = 1.1 * 2 * k / n;
@@ -273,6 +274,11 @@ function drawLarva(g, ph) {   // Stil L4: gelblich, Ringe, kleiner Kopf, windet 
 }
 
 const ITEM_DRAW = {
+  honig: g => {   // Honigtau-Tropfen (von den Blattläusen): golden, rund, mit Glanz
+    g.fillStyle = rgbCss(BC.honigD); sPoly(g, sEll(0, 0.02, 0.3, 0.27));
+    g.fillStyle = rgbCss(BC.honig); sPoly(g, sEll(-0.02, -0.02, 0.24, 0.21));
+    g.fillStyle = rgbCss(BC.honigL); sPoly(g, sEll(-0.1, -0.1, 0.08, 0.06, 0, 8));
+  },
   egg: g => {   // Ei Nr. 2: cremefarben, oval, kleiner Glanz
     g.fillStyle = rgbCss(BC.cream); sPoly(g, sEll(0, 0, 0.42, 0.3));
     g.fillStyle = rgbCss(BC.white); sPoly(g, sEll(-0.12, -0.1, 0.12, 0.08, 0, 8));

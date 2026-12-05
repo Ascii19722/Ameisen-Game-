@@ -109,6 +109,11 @@ function step(dt) {
   });
   updateSky(dt);
   if (typeof lebenSchritt === 'function') lebenSchritt(dt);   // Bodentiere (leben.js)
+  if (typeof wetterSchritt === 'function') {
+    wetterSchritt(dt);   // Wetter und Jahreszeit (wetter.js)
+    wasserSchritt(dt);   // Regenwasser im Nest (wasser.js)
+    tiereSchritt(dt);    // Blattläuse, Marienkäfer, Vögel … (tiere.js)
+  }
 }
 
 function roundRect(x, y, w, h, r) {
@@ -181,6 +186,7 @@ function askNewColony() {
   if (confirm('Neue Welt starten? Die jetzigen Nester gehen dabei verloren.')) neueWeltJetzt();
 }
 function neueWeltJetzt() {
+  if (typeof wasserLeeren === 'function') { wasserLeeren(); tiereLeeren(); }
   newColony();
   resetCam();
 }

@@ -306,14 +306,21 @@ function malRegenwald(g, a, b) {
   for (let k = 0; k < 40 * n; k++) blasserBaum(g, rand(a - 6, b + 6), ground, rand(8, 13), rand(34, 52), [104, 140, 92], [118, 100, 78]);
   for (let k = 0; k < 26 * n; k++) blasserBaum(g, rand(a - 6, b + 6), ground, rand(8, 12), rand(28, 44), [72, 118, 70], [96, 76, 58], 2);
   // Riesenbäume vorne: dicker Stamm, Brettwurzeln, Krone weit oben
-  for (let k = 0; k < 4 * n; k++) {
-    const x = Math.round(rand(a + 8, b - 8)), top = ground - randInt(48, 62);
-    g.fillStyle = 'rgb(92,70,52)'; g.fillRect(x - 2, top, 5, ground - top);
-    g.fillStyle = 'rgb(118,92,68)'; g.fillRect(x - 2, top, 1, ground - top);
-    for (let s = 0; s < 6; s++) {   // Brettwurzeln: Dreiecke unten am Stamm
-      g.fillStyle = 'rgb(92,70,52)';
-      g.fillRect(x - 3 - (s >> 1), ground - 6 + s, 1, 6 - s);
-      g.fillRect(x + 3 + (s >> 1), ground - 6 + s, 1, 6 - s);
+  // Am Nest der Bullet-Ameisen steht immer ein Urwaldriese – sie wohnen zwischen seinen Brettwurzeln
+  const nestBaeume = (typeof kolonien !== 'undefined' ? kolonien : [])
+    .filter(k => lebensraumVonArt(k.art) === 'regenwald' && k.nest.entranceX >= a && k.nest.entranceX < b)
+    .map(k => k.nest.entranceX + 10);
+  const baeume = [];
+  for (let k = 0; k < 4 * n; k++) baeume.push({ x: Math.round(rand(a + 8, b - 8)), gross: false });
+  for (const x of nestBaeume) baeume.push({ x, gross: true });
+  for (const { x, gross } of baeume) {
+    const top = ground - (gross ? 70 : randInt(48, 62)), d = gross ? 3 : 2, br = gross ? 10 : 6;
+    g.fillStyle = 'rgb(92,70,52)'; g.fillRect(x - d, top, 2 * d + 1, ground - top);
+    g.fillStyle = 'rgb(118,92,68)'; g.fillRect(x - d, top, 1, ground - top);
+    for (let s = 0; s < br; s++) {   // Brettwurzeln: Dreiecke unten am Stamm
+      g.fillStyle = s % 3 ? 'rgb(92,70,52)' : 'rgb(108,84,62)';
+      g.fillRect(x - d - 1 - (s >> 1), ground - br + s, 1, br - s);
+      g.fillRect(x + d + 1 + (s >> 1), ground - br + s, 1, br - s);
     }
     for (let c = 0; c < 4; c++) {
       fillCircle(g, x + rand(-12, 12), top + rand(-3, 5), rand(7, 11), (dx, dy) =>

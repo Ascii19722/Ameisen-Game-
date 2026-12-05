@@ -29,6 +29,7 @@ function kolonieWechseln(k) {
   }
   aktiveKolonie = k;
   for (const f of NEST_FELDER) world[f] = k.nest[f];
+  PLAN = k.plan || BASIS_PLAN;
   colony = k.colony;
   ants = k.ants;
   enemies = k.enemies;
@@ -49,6 +50,7 @@ function kolonieAnlegen(art, xMin, xMax, ex) {
     art,
     nest: { tips: [], chambers: [], pts: [], branchStarts: [], royal: null, entranceX: ex, entrances: [ex], dug: 0, moves: 0, xMin, xMax },
     colony: neueKolonieDaten(art),
+    plan: planFuerArt(art),   // wie diese Art ihr Nest baut
     ants: [],
     enemies: [],
     enemyTimer: 900,
@@ -73,11 +75,14 @@ function neueWelt() {
   aktiveKolonie = null;
   world.biom.fill(0);
   const xs = WELT_PLAN.map(p => Math.round(W * p.lage + rand(-25, 25)));
+  // Grenze genau zwischen zwei Nestern; dort ist für beide Kolonien „Weltrand“ (unsichtbare Wand im Boden)
+  const grenzen = xs.map((x, i) => [i === 0 ? 3 : Math.round((xs[i - 1] + x) / 2) + 3,
+    i === xs.length - 1 ? W - 3 : Math.round((x + xs[i + 1]) / 2) - 3]);
+  // Lebensräume vorher festlegen, damit die Welt weiß, wo Bäume wachsen (keine Baumwurzeln in der Wüste)
+  WELT_PLAN.forEach((p, i) => world.biom.fill(biomNr(lebensraumVonArt(p.art)), Math.max(0, grenzen[i][0] - 3), Math.min(W, grenzen[i][1] + 3)));
   generateWorld(xs);
   WELT_PLAN.forEach((p, i) => {
-    // Grenze genau zwischen zwei Nestern; dort ist für beide Kolonien „Weltrand“ (unsichtbare Wand im Boden)
-    const xMin = i === 0 ? 3 : Math.round((xs[i - 1] + xs[i]) / 2) + 3;
-    const xMax = i === xs.length - 1 ? W - 3 : Math.round((xs[i] + xs[i + 1]) / 2) - 3;
+    const [xMin, xMax] = grenzen[i];
     kolonieAnlegen(p.art, xMin, xMax, xs[i]);
     foundNest();
     resetColony();

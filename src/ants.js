@@ -355,7 +355,7 @@ function finishTimer(a) {
       break;
     }
     case 'dropping':
-      placeGrain(a.dropX, Math.floor((a.sand || 4) / 8 + Math.random()));   // etwa ein Achtel des Ausgegrabenen bleibt als Hügel
+      placeGrain(a.dropX, Math.floor((a.sand || 4) * PLAN.huegel + Math.random()));   // etwa ein Achtel des Ausgegrabenen bleibt als Hügel
       a.carry = false;
       decide(a);
       break;

@@ -1,7 +1,10 @@
 'use strict';
-// Startet die Ameisen-Sim als eigenes Programm (Electron): ein Fenster im Vollbild, ohne Menüleiste.
+// Startet das Ameisenreich als eigenes Programm (Electron): ein Fenster im Vollbild, ohne Menüleiste.
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
+
+// Spielstand bleibt im alten Ordner (hieß früher „Ameisen-Sim“), sonst wäre er nach dem Umbenennen weg
+app.setPath('userData', path.join(app.getPath('appData'), 'Ameisen-Sim'));
 
 // Wo liegen Bilder- und Desktop-Ordner? (für preload.js, das eigene Bilder sucht)
 ipcMain.on('ameisen-pfade', e => {
@@ -15,7 +18,7 @@ function createWindow() {
     fullscreen: true,
     autoHideMenuBar: true,
     backgroundColor: '#140d08',
-    title: 'Ameisen-Sim',
+    title: 'Ameisenreich',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       sandbox: false,           // preload.js darf Ordner lesen (nur dort, das Spiel selbst nicht)

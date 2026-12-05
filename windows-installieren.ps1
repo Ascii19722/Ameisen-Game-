@@ -1,16 +1,16 @@
-﻿# Ameisen-Sim für Windows installieren
+﻿# Ameisenreich für Windows installieren
 # Lädt Electron (das Programm-Gerüst, ca. 150 MB) herunter, legt das Spiel hinein
-# und erstellt eine Verknüpfung "Ameisen-Sim" auf dem Desktop.
+# und erstellt eine Verknüpfung "Ameisenreich" auf dem Desktop.
 # Nochmal ausführen = Spiel aktualisieren (der Spielstand bleibt erhalten).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # macht den Download viel schneller
 $version = '44.5.1'
 $quelle = $PSScriptRoot
-$ziel = Join-Path $env:LOCALAPPDATA 'Ameisen-Sim'
-$exe = Join-Path $ziel 'Ameisen-Sim.exe'
+$ziel = Join-Path $env:LOCALAPPDATA 'Ameisenreich'
+$exe = Join-Path $ziel 'Ameisenreich.exe'
 
 Write-Host ''
-Write-Host '  Ameisen-Sim wird installiert ...' -ForegroundColor Yellow
+Write-Host '  Ameisenreich wird installiert ...' -ForegroundColor Yellow
 Write-Host ''
 
 if (-not (Test-Path $exe)) {
@@ -20,7 +20,7 @@ if (-not (Test-Path $exe)) {
   Write-Host '  2/3  Entpacke ...'
   if (Test-Path $ziel) { Remove-Item $ziel -Recurse -Force }
   Expand-Archive -Path $zip -DestinationPath $ziel -Force
-  Rename-Item (Join-Path $ziel 'electron.exe') 'Ameisen-Sim.exe'
+  Rename-Item (Join-Path $ziel 'electron.exe') 'Ameisenreich.exe'
   Remove-Item $zip -Force
 } else {
   Write-Host '  1/3  Electron ist schon da, nur das Spiel wird erneuert.'
@@ -37,13 +37,13 @@ foreach ($teil in 'index.html', 'src', 'tools', 'electron', 'bilder', 'package.j
 
 $desktop = [Environment]::GetFolderPath('Desktop')
 $shell = New-Object -ComObject WScript.Shell
-$link = $shell.CreateShortcut((Join-Path $desktop 'Ameisen-Sim.lnk'))
+$link = $shell.CreateShortcut((Join-Path $desktop 'Ameisenreich.lnk'))
 $link.TargetPath = $exe
 $link.WorkingDirectory = $ziel
-$link.Description = 'Ameisen-Sim'
+$link.Description = 'Ameisenreich'
 $link.Save()
 
 Write-Host ''
-Write-Host '  Fertig! Auf dem Desktop liegt jetzt "Ameisen-Sim".' -ForegroundColor Green
+Write-Host '  Fertig! Auf dem Desktop liegt jetzt "Ameisenreich".' -ForegroundColor Green
 Write-Host ''
 Start-Process $exe

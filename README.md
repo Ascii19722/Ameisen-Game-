@@ -1,4 +1,4 @@
-# Ameisen-Sim
+# Ameisenreich
 
 Pixel-Art-Ameisenkolonie im Querschnitt. Zuschauen, wie die Kolonie Tunnel gräbt.
 

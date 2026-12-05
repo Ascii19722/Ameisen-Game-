@@ -78,7 +78,7 @@ function wurmSchritt(w, dt) {
 function staubWolke(x, y, n) {
   if (staub.length > 220) return;
   const xi = Math.max(0, Math.min(W - 1, Math.round(x))), yi = Math.max(0, Math.min(H - 1, Math.round(y)));
-  const L = LAYER_COLORS[layerOf(xi, yi)];
+  const L = schichtenAn(xi)[layerOf(xi, yi)];
   for (let k = 0; k < Math.min(4, 1 + (n >> 2)); k++) {
     const c = Math.random() < 0.5 ? L[1] : L[0];
     staub.push({ x: x + rand(-0.5, 0.5), y: y + rand(-0.5, 0.5), vx: rand(-7, 7), vy: rand(-9, -2), t: rand(0.35, 0.7),

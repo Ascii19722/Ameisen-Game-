@@ -26,6 +26,7 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 - `src/render.js` – Zeichnen (Pixel-Art, ein Pixel = eine Zelle, dann hochskaliert)
 - `src/enemies.js` – Feinde (Spinne, rote Räuber-Ameisen) und Kampf
 - `src/save.js` – Speichern im Browser (localStorage), „Neue Welt“
+- `src/lebensraeume.js` – Lebensräume (Wald, Wiese, Wüste, Regenwald): Bodenfarben je Art, world.biom
 - `src/kolonien.js` – mehrere Kolonien: Liste `kolonien`, kolonieWechseln, fuerJedeKolonie, neueWelt
 - `src/main.js` – Start, Spielschleife, Tasten
 - `src/menue.js` – Bedienoberfläche (HTML in index.html): Anzeige oben links, Leiste oben rechts, Menü (Taste V),
@@ -200,7 +201,13 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
   und die Nest-Felder von `world` (NEST_FELDER) aus; fuerJedeKolonie(fn) macht etwas für alle. Max. 1000 Ameisen
   zusammen (maxAnts). Hügel je Art: ARTEN[art].huegel = 'erde' oder Nadeln (world.huegel je Spalte).
   Spielstand v2 (ameisen-sim-v2); ein alter v1-Stand wird übernommen (altes Nest links, Feuerameisen rechts daneben).
-  Noch offen: Kolonien begegnen/bekämpfen sich nicht, eigene Bilder für Feuerameisen, weitere Arten.
+  LEBENSRÄUME (2026-12-05, src/lebensraeume.js): Welt 1600 breit, vier Kolonien von nass nach trocken:
+  Regenwald (Bullet) – Wald (Waldameise) – Wiese (Feuerameise) – Wüste (Honigameise). ARTEN[art].lebensraum →
+  LEBENSRAEUME (Bodenschichten-Farben, Hügel-Farben); world.biom je Spalte; Hintergrund je Lebensraum in sky.js
+  (HINTERGRUND_MALER). Taste K springt zur nächsten Kolonie. Max. 1000 Ameisen = 250 pro Kolonie.
+  Eigene Bilder für Feuer-, Honig- und Bulletameise in bilder/<Art> (aus Claude Design, siehe QUELLE.txt dort).
+  Ältere Spielstände (v1 oder v2 mit 800 Breite) werden übernommen: alter Boden kommt dorthin, wo seine Art wohnt.
+  Noch offen: Kolonien begegnen/bekämpfen sich nicht; art-typische Nester (siehe Tipps im Thread 2026-12-05).
 - Leistung: Taste I zeigt Bilder/s und Rechen-/Zeichenzeit. Laufkarte (walkMap in ants.js) wird nur bei
   markDirty neu berechnet – Boden nie ohne markDirty ändern.
 - Leistung (Dez. 2026): Eingebaute Sprites IMMER mit `blit(g, img, x, y, w, h)` (sprites.js) zeichnen, nicht mit

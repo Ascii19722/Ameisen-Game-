@@ -174,6 +174,10 @@ function pxProBildPx(art) {   // Welt-Pixel pro Bild-Pixel, gemessen an der Kön
 }
 function fliegerBild(f, now) {
   const fliegt = f.phase !== 'raus' && f.phase !== 'abwerfen';
+  if (f.typ === 'm') {   // Männchen: eigenes Bild aus dem Artefakt (Flügel schon drin)
+    const r = animBilder(f.art, 'male', 'seite', 'fliegen', false);
+    if (r) return { img: r.liste[Math.floor(now / 60 + f.ph * 10) % r.liste.length].img, fluegel: false, male: true };
+  }
   if (f.phase === 'abwerfen') {
     const r = animBilder(f.art, 'princess', 'seite', 'abwerfen', false);
     if (r) return { img: r.liste[Math.min(r.liste.length - 1, Math.floor((1 - f.t / 2.2) * r.liste.length))].img, fluegel: false };
@@ -217,15 +221,17 @@ function drawHochzeit(g, cam, cw, ch, now) {
     const b = fliegerBild(f, now);
     if (!b) continue;
     const m = bildMasse(f.art, 'queen');
-    const gross = f.typ === 'm' ? 0.65 : 1;
+    const gross = f.typ === 'm' && !b.male ? 0.65 : 1;
     const w = b.img.naturalWidth * pxProBildPx(f.art) * s * gross, h = w * b.img.naturalHeight / b.img.naturalWidth;
     const spiegeln = (m.schaut === 'links') !== (f.face < 0);
     const neig = f.phase === 'flug' || f.phase === 'davon' ? Math.max(-0.3, Math.min(0.3, f.vy * 0.03)) * (spiegeln ? -1 : 1) : 0;
     g.setTransform(spiegeln ? -1 : 1, 0, 0, 1, sx, sy);
     if (neig) g.rotate(neig);
     if (b.fluegel && f.phase !== 'raus') maleFluegel(g, w, h, now, f, b.schlag);
-    const bild = f.typ === 'm' ? dunkleresBild(b.img) : grossesBild(b.img, 8);
-    drawSmooth(g, bild, -w / 2, -h, w, h);
+    const bild = f.typ === 'm' && !b.male ? dunkleresBild(b.img) : grossesBild(b.img, 8);
+    // eigenes Männchen-Bild: Flügelschlag als leichtes Wippen
+    const wipp = b.male && f.phase !== 'raus' ? Math.sin(now / 40 + f.ph * 10) * h * 0.06 : 0;
+    drawSmooth(g, bild, -w / 2, -h + wipp, w, h);
     if (b.fluegel && f.phase === 'raus') maleFluegel(g, w, h, now, f, false);
   }
   // Gründungen: Königin in ihrer Kammer, daneben die erste Brut; draußen liegen kurz die Flügel

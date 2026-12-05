@@ -82,7 +82,7 @@ function inMound(x, y) {
 function soilColor(x, y, i, g) {
   // verzahnte Schichtgrenze: jede Zelle schaut 0–3 Zellen versetzt nach ihrer Schicht
   // Lebensraum (Wald, Wiese, Wüste, Regenwald) bestimmt die Farben; an der Grenze franst er aus
-  const L = schichtenAn(x, world.fleck[i] + (g - 0.5))[layerOf(x, Math.max(0, y + Math.round(world.fleck[i] * 3 + (g - 0.5) * 2.2)))];
+  const L = schichtenAn(x, world.fleck[i] + (g - 0.5) * 1.4 + Math.sin(y * 0.13 + x * 0.02) * 0.9 + Math.sin(y * 0.047 + 1.3) * 1.3)[layerOf(x, Math.max(0, y + Math.round(world.fleck[i] * 3 + (g - 0.5) * 2.2)))];
   const f = world.fleck[i];
   // feine Streifen in der Schicht (leicht gewellt)
   const st = Math.sin((y + f * 9) * 0.55 + x * 0.004);
@@ -122,9 +122,13 @@ function cellColor(x, y) {
     if (boden && g > 0.7) n += 9;                         // Sandkrümel am Gangboden
     const tr = world.traffic[i];
     if (tr > 40) n += tr > 800 ? 13 : tr > 200 ? 9 : 5;   // Laufspur
-    return rgba(lerp(TUNNEL_BROWN[0], sc[0] * 0.62, m) + n,
-      lerp(TUNNEL_BROWN[1], sc[1] * 0.62, m) + n * 0.9,
-      lerp(TUNNEL_BROWN[2], sc[2] * 0.62, m) + n * 0.75);
+    // in dunkler Erde (Wald, Regenwald) muss der Gang trotzdem klar dunkler sein als die Wand
+    const hs = sc[0] + sc[1] + sc[2], ht = 0.72 * (TUNNEL_BROWN[0] + TUNNEL_BROWN[1] + TUNNEL_BROWN[2]) + m * 0.62 * hs;
+    const k = ht > hs * 0.6 ? hs * 0.6 / ht : 1;
+    if (n > 0) n *= k * k;   // helle Spuren/Staub dort auch gedämpft, sonst verschwimmt der Gang wieder
+    return rgba(lerp(TUNNEL_BROWN[0], sc[0] * 0.62, m) * k + n,
+      lerp(TUNNEL_BROWN[1], sc[1] * 0.62, m) * k + n * 0.9,
+      lerp(TUNNEL_BROWN[2], sc[2] * 0.62, m) * k + n * 0.75);
   }
 
   if (cell === ROCK) {   // Stein mit dunklem Rand, Glanz oben links, Schatten unten rechts
@@ -299,7 +303,33 @@ function grossesBild(img, f) {
   img._gross = c;
   return c;
 }
+// Nachts: getönte Kopie des Bildes (wie die Atlas-Kopie in sprites.js). So braucht die Nacht keine
+// bildschirmgroße Extra-Ebene mehr – die war bei vielen Ameisen der teuerste Teil des Bildes.
+const toenCache = new WeakMap();
+let toenSchluessel = '', toenZeit = 0;
+function getoent(img) {
+  if (!spriteTint) return img;
+  const l = spriteTint, now = performance.now();
+  const key = `${l[0] >> 3},${l[1] >> 3},${l[2] >> 3},${Math.round(l[3] * 50)}`;
+  if (key !== toenSchluessel && (!toenSchluessel || now - toenZeit > 250)) { toenSchluessel = key; toenZeit = now; }
+  let c = toenCache.get(img);
+  if (c && c.key === toenSchluessel) return c.cv;
+  if (!c) { c = { cv: document.createElement('canvas'), key: '' }; toenCache.set(img, c); }
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  if (!w || !h) return img;
+  if (c.cv.width !== w || c.cv.height !== h) { c.cv.width = w; c.cv.height = h; }
+  const cg = c.cv.getContext('2d');
+  cg.globalCompositeOperation = 'copy';
+  cg.drawImage(img, 0, 0);
+  cg.globalCompositeOperation = 'source-atop';
+  cg.fillStyle = `rgba(${l[0] | 0},${l[1] | 0},${l[2] | 0},${l[3].toFixed(3)})`;
+  cg.fillRect(0, 0, w, h);
+  cg.globalCompositeOperation = 'source-over';
+  c.key = toenSchluessel;
+  return c.cv;
+}
 function drawSmooth(g, img, x, y, w, h) {
+  img = getoent(img);
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.drawImage(img, x, y, w, h);
@@ -308,6 +338,7 @@ function drawSmooth(g, img, x, y, w, h) {
 
 function drawPicture(g, img, x, y, w, h) {
   g.imageSmoothingEnabled = w < img.naturalWidth;
+  img = getoent(img);
   g.drawImage(img, x, y, w, h);
   g.imageSmoothingEnabled = false;
 }
@@ -331,6 +362,83 @@ function drawAntPicture(g, b, s) {
   if (m.schaut === 'links') g.scale(-1, 1);
   drawSmooth(g, grossesBild(b.img, 8), -w / 2, -h * m.boden, w, h);
   return [(m.maul[0] - 0.5) * w, (m.maul[1] - m.boden) * h];   // gilt im (evtl. gespiegelten) Bild
+}
+
+// ---------- Ameisen genau wie im Artefakt ----------
+// Für jede Lage gibt es im Artefakt eigene Laufbilder (bergauf, Wand hoch/runter, Decke). Die passende wird
+// gewählt; nur der kleine Rest-Winkel wird gedreht. Liegt die Ameise genau in einer Lage (oder um 90°/180°
+// gedreht), wird das Bild Pixel für Pixel scharf gezeichnet – genau wie im Artefakt, ohne Weichzeichnen.
+//   F = Blickrichtung im Bild, D = Richtung zu den Füßen (beides für ein Bild, das nach rechts schaut)
+const LAGEN = [
+  { anim: null, F: [1, 0], D: [0, 1] },   // normales Laufbild
+  { anim: 'hang30', F: [0.866, -0.5], D: [0.5, 0.866] },
+  { anim: 'hang45', F: [0.707, -0.707], D: [0.707, 0.707] },
+  { anim: 'wandhoch', F: [0, -1], D: [1, 0] },
+  { anim: 'wandrunter', F: [0, 1], D: [-1, 0] },
+  { anim: 'decke', F: [1, 0], D: [0, -1] },
+];
+const lagenCache = {};
+function lagenListen(art, kaste) {
+  const key = art + '|' + kaste;
+  const c = lagenCache[key];
+  if (c && c.fertig) return c.l;
+  let fertig = true;
+  const l = LAGEN.map(L => {
+    if (!L.anim) return null;
+    const v = BILDER.ameisen[art] && BILDER.ameisen[art][kaste] && BILDER.ameisen[art][kaste].seite;
+    const alle = v && v[L.anim];
+    if (!alle) return null;
+    const bereit = alle.filter(bildBereit);
+    if (bereit.length < alle.length) fertig = false;
+    return bereit.length ? bereit : null;
+  });
+  lagenCache[key] = { l, fertig };
+  return l;
+}
+const LAGE_VIERTEL = Math.PI / 2;
+function drawAntPNG(g, a, pic, s, sx, sy, cr, sr, vf, squash) {
+  const m = pic.masse, schaut = m.schaut === 'links' ? -1 : 1;
+  const r = m.breite / pic.img.naturalWidth;   // Welt-Pixel pro Bild-Pixel (für alle Lagen gleich)
+  const Fx = cr * vf, Fy = sr * vf, Dx = -sr, Dy = cr, detA = Fx * Dy - Fy * Dx;
+  const anim = ameisenAnim(a);
+  const listen = anim === 'laufen' || anim === 'tragen' ? lagenListen(a.art || 'waldameise', a.caste) : null;
+  let best = -1, bestH = 1, bestRho = 0, bestScore = 1e9;
+  for (let i = 0; i < LAGEN.length; i++) {
+    if (i > 0 && !(listen && listen[i])) continue;
+    const L = LAGEN[i];
+    for (let h = 1; h >= -1; h -= 2) {
+      const fx = h * schaut * L.F[0], fy = L.F[1], dx = h * schaut * L.D[0], dy = L.D[1];
+      if ((fx * dy - fy * dx > 0) !== (detA > 0)) continue;
+      const rho = Math.atan2(fx * Fy - fy * Fx, fx * Fx + fy * Fy);
+      const score = Math.abs(rho) - (i === a.lage ? 0.12 : 0);   // etwas Trägheit: kein Hin- und Herspringen
+      if (score < bestScore) { bestScore = score; best = i; bestH = h; bestRho = rho; }
+    }
+  }
+  a.lage = best;
+  const L = LAGEN[best];
+  let img = pic.img;
+  if (best > 0) { const l = listen[best]; img = l[Math.floor(a.walk * l.length / WALK_FRAMES) % l.length].img; }
+  const w = img.naturalWidth * r * s, hh = img.naturalHeight * r * s;
+  const Fix = schaut * L.F[0], Fiy = L.F[1], Dix = schaut * L.D[0], Diy = L.D[1];
+  // Ankerpunkt (Füße) im Bild: normales Bild wie bisher unten Mitte, die anderen an der Fuß-Seite
+  const ax = best === 0 ? w / 2 : w / 2 + Dix * w / 2, ay = best === 0 ? hh * m.boden : hh / 2 + Diy * hh / 2;
+  // Liegt sie genau in einer Lage oder um 90°/180° gedreht, wird gerade (scharf) gezeichnet
+  const q = Math.round(bestRho / LAGE_VIERTEL);
+  const scharf = squash > 0.98 && Math.abs(bestRho - q * LAGE_VIERTEL) < 0.07;
+  const rho = scharf ? q * LAGE_VIERTEL : bestRho;
+  const co = Math.round(Math.cos(rho) * 1e6) / 1e6, si = Math.round(Math.sin(rho) * 1e6) / 1e6;
+  const hs = bestH * squash;
+  if (scharf) {
+    g.setTransform(co * hs, si * hs, -si, co, Math.round(sx), Math.round(sy));
+    g.imageSmoothingEnabled = false;
+    g.drawImage(getoent(img), Math.round(-ax), Math.round(-ay), Math.round(w), Math.round(hh));
+  } else {
+    g.setTransform(co * hs, si * hs, -si, co, sx, sy);
+    drawSmooth(g, grossesBild(img, 8), -ax, -ay, w, hh);
+  }
+  // Maul (für das, was sie trägt) im selben Bild-Raum
+  if (best === 0) return [m.maul[0] * w - ax, m.maul[1] * hh - ay];
+  return [w / 2 + Fix * w * 0.42 - ax, hh / 2 + Fiy * hh * 0.42 - ay];
 }
 
 // Brut und Futter, die am Boden liegen
@@ -423,12 +531,12 @@ function drawAnt(g, a, cam, cw, ch, now) {
   const pic = a.art && ameisenBild(a, now);
   let mx, my;   // Maul: hier sitzt, was sie trägt
   if (pic) {
-    [mx, my] = drawAntPicture(g, pic, s);
+    [mx, my] = drawAntPNG(g, a, pic, s, sx, sy, cr, sr, a.vf, squash);
   } else {
     const img = spritesFor(a.art, a.caste)[a.carry ? 1 : 0][Math.floor(a.walk) % WALK_FRAMES];
     const size = img.width * k;
     // Nah dran (und ohne Nacht-Tönung des Atlas) glatt gedreht wie die eigenen Bilder, sonst schnell aus dem Atlas
-    if (k > 1.5 && !spriteTint) drawSmooth(g, grossesBild(img, 4), -size / 2, -Math.round(img.width * 0.62) * k, size, size);
+    if (k > 1.5) drawSmooth(g, grossesBild(img, 4), -size / 2, -Math.round(img.width * 0.62) * k, size, size);
     else blit(g, img, -size / 2, -Math.round(img.width * 0.62) * k, size, size);
     const u = SPRITE_RES * casteLook(a.art, a.caste).size * k;
     mx = 1.75 * u; my = -0.8 * u;
@@ -485,27 +593,27 @@ function render(screenCtx, cw, ch, cam) {
   // Tagsüber gibt es keine Licht-Tönung: dann die Ameisen direkt auf den Bildschirm.
   // Nachts auch, aber aus der getönten Atlas-Kopie (siehe sprites.js). Nur wenn eigene Bilder (PNG)
   // im Spiel sind, braucht es die Extra-Ebene, die alles auf einmal tönt.
+  // Nachts werden alle Bilder einzeln getönt (Atlas-Kopie bzw. getoent()), ohne Extra-Ebene.
   const light = skyColors(sky.time).light;
-  if (light[3] <= 0.005 || !eigeneBilderDa()) {
-    spriteTint = light[3] <= 0.005 ? null : light;
-    drawAnts(screenCtx, cam, cw, ch);
-    spriteTint = null;
-    renderVorne(screenCtx, cw, ch, cam);
-    return;
-  }
-  if (antLayer.width !== cw || antLayer.height !== ch) { antLayer.width = cw; antLayer.height = ch; }
-  antCtx.clearRect(0, 0, cw, ch);
-  drawAnts(antCtx, cam, cw, ch);
-  applyLight(antCtx, cw, ch);
-  screenCtx.drawImage(antLayer, 0, 0);
+  spriteTint = light[3] <= 0.005 ? null : light;
+  drawAnts(screenCtx, cam, cw, ch);
+  spriteTint = null;
   renderVorne(screenCtx, cw, ch, cam);
 }
 
 // Über allem: Regen, Schnee, Blitze, Glühwürmchen
 function renderVorne(g, cw, ch, cam) {
   if (typeof wetterVorne !== 'function') return;
+  // Nur über der Welt zeichnen: ganz herausgezoomt fiel der Regen sonst auch über den dunklen Rand
+  const z = cam.zoom, ox = cw / 2 - cam.x * z, oy = ch / 2 - cam.y * z;
+  g.save();
+  g.beginPath();
+  const x0 = Math.max(0, ox), y0 = Math.max(0, oy);
+  g.rect(x0, y0, Math.min(cw, ox + W * z) - x0, Math.min(ch, oy + H * z) - y0);
+  g.clip();
   gluehZeichnen(g, cw, ch, cam);
   wetterVorne(g, cw, ch, cam);
+  g.restore();
 }
 
 // Gibt es eigene Ameisen- oder Pflanzenbilder?

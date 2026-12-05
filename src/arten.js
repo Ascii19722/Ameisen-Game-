@@ -131,4 +131,10 @@ const ANIMATIONEN = {
   tot: { name: 'Tot', woerter: ['tot', 'dead', 'death', 'sterben', 'leiche'] },
   fliegen: { name: 'Fliegen', woerter: ['fliegen', 'flug', 'abflug', 'fly', 'flying', 'flight'] },
   abwerfen: { name: 'Flügel abwerfen', woerter: ['abwerfen', 'dealate'] },
+  // Laufen in anderer Lage (aus dem Artefakt „Ameisen: Rote Waldameise“): bergauf, an der Wand, an der Decke
+  hang30: { name: 'Laufen bergauf 30°', woerter: ['hang30'] },
+  hang45: { name: 'Laufen bergauf 45°', woerter: ['hang45'] },
+  wandhoch: { name: 'Laufen Wand hoch', woerter: ['wandhoch'] },
+  wandrunter: { name: 'Laufen Wand runter', woerter: ['wandrunter'] },
+  decke: { name: 'Laufen an der Decke', woerter: ['decke'] },
 };

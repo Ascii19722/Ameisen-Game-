@@ -612,7 +612,8 @@ function wetterVorne(g, cw, ch, cam) {
     const w = spWolken[i];
     if (w < 0.05) continue;
     g.globalAlpha = w * (0.34 - nacht * 0.18);
-    const xa = Math.floor(sxW(i * WSTUECK)), xb = Math.ceil(sxW((i + 1) * WSTUECK));
+    // gerundet statt floor/ceil: sonst überlappen sich die Stücke um 1 Pixel → helle/dunkle senkrechte Streifen
+    const xa = Math.round(sxW(i * WSTUECK)), xb = Math.round(sxW((i + 1) * WSTUECK));
     g.fillRect(xa, 0, xb - xa, bodenY + 6 * z);
   }
   g.globalAlpha = 1;
@@ -780,7 +781,7 @@ function wetterHudAuffrischen() {
   if (h && typeof wasserImNest === 'function') {
     const nass = wasserImNest();
     let text = '';
-    if (nass) text = '🌊 Wasser im Nest! Die Ameisen retten die Brut';
+    if (nass) text = typeof nass === 'string' ? `🌊 Wasser im Nest der ${nass}! Sie retten die Brut` : '🌊 Wasser im Nest! Die Ameisen retten die Brut';
     else if (winterGrad() > 0.6 && Object.values(ruheCache).some(v => v > 0.5)) text = '💤 Winterruhe: Die Ameisen schlafen tief unten';
     if (h.textContent !== text) h.textContent = text;
     h.hidden = !text;

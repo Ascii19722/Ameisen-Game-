@@ -166,7 +166,8 @@ function frame(now) {
     while (done < n) {
       step(sub);
       done++;
-      if (performance.now() - t0 > SIM_BUDGET) break;
+      // Zeichnen braucht auch Zeit: Rechnen bekommt nur, was davon übrig bleibt (sonst ruckelt der Zeitraffer)
+      if (performance.now() - t0 > Math.max(3, Math.min(SIM_BUDGET, 11 - perf.draw))) break;
     }
     perf.realSpeed += (speed * done / n - perf.realSpeed) * 0.1;
   } else perf.realSpeed = speed;

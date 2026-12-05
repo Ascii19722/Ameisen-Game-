@@ -62,8 +62,9 @@ function wasserFliessen() {
   wasserTick++;
   const c = world.cells, L = wasserZellen;
   L.sort((a, b) => b - a);   // untere Zellen zuerst
-  const regen = alleRegen();
-  const versickern = regen > 0.35 ? 0.00012 : 0.0026;
+  // Versickern je Lebensraum: Regnet es nur im Regenwald, trocknet das Nest im Wald trotzdem (vorher zählte
+  // der stärkste Regen irgendwo in der Welt – dann blieb das Wasser oft für immer stehen)
+  const versickernJe = BIOM_LISTE.map(name => biomWetter(name).regen > 0.35 ? 0.00012 : 0.0026);
   let k = 0;
   for (let n = 0; n < L.length; n++) {
     let i = L[n];
@@ -71,9 +72,12 @@ function wasserFliessen() {
     const x = i % W, y = (i - x) / W;
     if (y >= H - 2 || x < 2 || x >= W - 2) { wasser[i] = 0; continue; }
     // Versickern: wo Erde angrenzt (nicht an Stein), verschwindet ab und zu ein bisschen Wasser
+    const versickern = versickernJe[world.biom[x]];
     if (Math.random() < versickern) {
       const unten = c[i + W];
       if (unten === SAND || unten === LOOSE || c[i - 1] === SAND || c[i + 1] === SAND) { wasser[i] = 0; continue; }
+      // auf Stein oder Wurzel: verdunstet langsamer, aber bleibt nicht für immer liegen
+      if (Math.random() < 0.3) { wasser[i] = 0; continue; }
     }
     let ziel = -1;
     const d = (wasserTick + x) & 1 ? 1 : -1;   // abwechselnd links/rechts zuerst
@@ -90,7 +94,8 @@ function wasserFliessen() {
           j = q;
           if (frei(q + W)) break;
         }
-        if (j !== i) { ziel = j; break; }
+        // nur wenn es dort tiefer geht: sonst schwappen die obersten Zellen ewig hin und her (flackert)
+        if (j !== i && frei(j + W)) { ziel = j; break; }
       }
     }
     if (ziel >= 0 && unterGrund(ziel)) { wasser[i] = 0; wasser[ziel] = 1; i = ziel; }
@@ -136,8 +141,8 @@ const imWasser = it => {
 // Steht in einem Nest Wasser in einer Kammer? (für die Anzeige)
 function wasserImNest() {
   if (!wasserZellen.length) return false;
-  let ja = false;
-  fuerJedeKolonie(() => { if (!ja && world.chambers.some(c => c.nass)) ja = true; });
+  let ja = false;   // gibt den kurzen Namen der ersten nassen Kolonie zurück (sonst false)
+  fuerJedeKolonie(() => { if (!ja && world.chambers.some(c => c.nass)) ja = (ARTEN[colony.art] && ARTEN[colony.art].kurz) || true; });
   return ja;
 }
 // Alle Kammern dieser Aufgabe stehen unter Wasser?

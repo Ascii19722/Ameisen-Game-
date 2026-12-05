@@ -20,6 +20,13 @@ function calcWalkable(x, y) {
   if (world.cells[y * W + x] !== AIR || y < 1) return false;
   for (let k = 0; k < 8; k++) if (solidAt(x + DX[k], y + DY[k])) return true;
   if (y < world.surface[x] - 1) return false;   // draußen nur am Boden, nicht durch die Luft
+  // Unter freiem Himmel (nichts Festes darüber) nur mit direktem Kontakt: sonst liefen Ameisen
+  // neben Hügel und Eingang sichtbar durch die Luft
+  if (y < SURFACE_Y + 20) {
+    let offen = true;
+    for (let yy = y - 1; yy >= 0; yy--) if (world.cells[yy * W + x] !== AIR) { offen = false; break; }
+    if (offen) return false;
+  }
   for (let dy = -2; dy <= 2; dy++) {
     for (let dx = -2; dx <= 2; dx++) {
       if ((dx === 2 || dx === -2 || dy === 2 || dy === -2) && solidAt(x + dx, y + dy)) return true;

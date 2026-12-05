@@ -22,6 +22,13 @@ const terrainImage = terrainCtx.createImageData(W, H);
 const terrainPixels = new Uint32Array(terrainImage.data.buffer);
 const antLayer = makeLayer(16, 16);
 const antCtx = antLayer.getContext('2d');
+// Weicher, ovaler Schatten (einmal vorgezeichnet)
+const antShadow = makeLayer(32, 32);
+{
+  const sg = antShadow.getContext('2d'), gr = sg.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(30,18,10,0.42)'); gr.addColorStop(0.6, 'rgba(30,18,10,0.2)'); gr.addColorStop(1, 'rgba(30,18,10,0)');
+  sg.fillStyle = gr; sg.fillRect(0, 0, 32, 32);
+}
 
 const rgba = (r, g, b) =>
   (255 << 24) | (Math.max(0, Math.min(255, b | 0)) << 16) |
@@ -134,6 +141,22 @@ function cellColor(x, y) {
     return rgba((c[0] + n) * k, (c[1] + n) * k, (c[2] + n) * k);
   }
 
+  if (cell === ROOT) {   // dicke Baumwurzel: Rinde mit Längsrillen, dunkler Rand, Glanz oben, Knoten
+    const isR = (xx, yy) => xx >= 0 && yy >= 0 && xx < W && yy < H && world.cells[yy * W + xx] === ROOT;
+    let rim = false;
+    for (let k = 0; k < 4; k++) if (!isR(x + DX[k], y + DY[k])) rim = true;
+    const offen = nearTunnel(x, y);   // liegt frei im Gang: heller, man sieht die Rinde
+    if (rim && !offen && g < 0.75) return g < 0.4 ? rgba(70, 46, 30) : rgba(84, 56, 36);
+    const oben = !isR(x, y - 1) || !isR(x - 1, y - 1);
+    const rille = ((x * 3 + y * 7 + ((world.fleck[i] * 6) | 0)) % 5) === 0;
+    let c = g < 0.33 ? [98, 66, 42] : g < 0.66 ? [112, 76, 48] : [124, 86, 56];
+    if (oben) c = [150, 108, 70];
+    else if (rille) c = [84, 56, 36];
+    if (g > 0.97) c = [66, 44, 30];   // Knoten
+    const k = offen ? 1.12 : 1;
+    return rgba(c[0] * k, c[1] * k, c[2] * k);
+  }
+
   let col;
   if (cell === LOOSE && world.huegel[x] === 1) {
     // Erdhügel (z. B. Feuerameise): rotbraune Erdkrümel, ein paar helle und dunkle Bröckchen
@@ -167,6 +190,11 @@ function cellColor(x, y) {
     else if (t === 7) col = g < 0.4 ? [236, 226, 204] : [204, 188, 160];                 // Schneckenhaus
     else if (t === 8) col = [sc[0] * 0.97 + 4, sc[1] * 0.88, sc[2] * 0.82];             // Lehmlinse
     else if (t === 9) col = g < 0.5 ? [52, 40, 34] : [70, 54, 44];                      // Holzkohle
+    else if (t === 10) col = [sc[0] * 0.5 + 108, sc[1] * 0.5 + 104, sc[2] * 0.5 + 96];               // Pilzfäden
+    else if (t === 11) {                                                                  // Laub und Nadeln
+      const LAUB = [[96, 62, 36], [138, 84, 40], [170, 104, 44], [120, 92, 52], [78, 54, 34], [186, 132, 60], [104, 78, 44]];
+      col = LAUB[(hash2(x >> 1, y, 11) * 7) | 0];
+    }
     else col = sc;
     // bröckliger Rand am Gang: ausgebrochene, dunklere Stücke; dahinter festgedrückte Wand
     if (nearTunnel(x, y)) {
@@ -384,6 +412,11 @@ function drawAnt(g, a, cam, cw, ch, now) {
   const squash = a.vdreh > 0 ? Math.max(0.15, Math.abs(a.vdreh / 0.2 * 2 - 1)) : 1;
   const f = a.vf * squash;
   g.setTransform(cr * f, sr * f, -sr, cr, sx, sy);
+  // Weicher Schatten unter der Ameise: hebt sie vom Boden ab (nur nah dran, sonst unsichtbar klein)
+  if (s >= 4) {
+    const sw = s * casteLook(a.art, a.caste).size * 2.6;
+    g.drawImage(antShadow, -sw / 2, -sw * 0.14, sw, sw * 0.32);
+  }
   const pic = a.art && ameisenBild(a, now);
   let mx, my;   // Maul: hier sitzt, was sie trägt
   if (pic) {

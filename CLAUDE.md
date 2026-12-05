@@ -28,7 +28,9 @@ fieldnotes.sim (Details in START.md, Abschnitt "Vorbilder").
 - `src/save.js` – Speichern im Browser (localStorage), „Neue Welt“
 - `src/lebensraeume.js` – Lebensräume (Wald, Wiese, Wüste, Regenwald): Bodenfarben je Art, world.biom
 - `src/kolonien.js` – mehrere Kolonien: Liste `kolonien`, kolonieWechseln, fuerJedeKolonie, neueWelt
-- `src/main.js` – Start, Spielschleife, Tasten, HUD
+- `src/main.js` – Start, Spielschleife, Tasten
+- `src/menue.js` – Bedienoberfläche (HTML in index.html): Anzeige oben links, Leiste oben rechts, Menü (Taste V),
+  Tastenhilfe (Taste ?), Fenster „Neue Welt?“. Fenster offen = Tasten gehen nicht ans Spiel.
 - `src/leben.js` – Bodentiere nur zum Anschauen (Regenwürmer, Engerlinge) + Staub beim Graben; in Welt-Auflösung in die Szene gemalt
 - `src/sound.js` – Sound (Web-Audio, keine Dateien): liest nur den Spielzustand. Wind + Klangteppich, Vögel (Tag),
   Grillen (Nacht), Krabbeln/Graben/Kampf der Ameisen im Bild (lauter beim Reinzoomen, links/rechts). Knopf 🔊 +

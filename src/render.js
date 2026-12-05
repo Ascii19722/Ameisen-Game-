@@ -191,6 +191,7 @@ function cellColor(x, y) {
     else if (t === 8) col = [sc[0] * 0.97 + 4, sc[1] * 0.88, sc[2] * 0.82];             // Lehmlinse
     else if (t === 9) col = g < 0.5 ? [52, 40, 34] : [70, 54, 44];                      // Holzkohle
     else if (t === 10) col = [sc[0] * 0.5 + 108, sc[1] * 0.5 + 104, sc[2] * 0.5 + 96];               // Pilzfäden
+    else if (t === 11 && biomAn(x) === LEBENSRAEUME.wueste) col = [sc[0] * 1.05, sc[1] * 1.04, sc[2] * 1.02];   // Wüste: kein Laub, nur loser Sand
     else if (t === 11) {                                                                  // Laub und Nadeln
       const LAUB = [[96, 62, 36], [138, 84, 40], [170, 104, 44], [120, 92, 52], [78, 54, 34], [186, 132, 60], [104, 78, 44]];
       col = LAUB[(hash2(x >> 1, y, 11) * 7) | 0];

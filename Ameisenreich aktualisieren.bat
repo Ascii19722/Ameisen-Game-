@@ -93,7 +93,10 @@ Remove-Item $neu -Force
 try {
   $desktop = [Environment]::GetFolderPath('Desktop')
   $shell = New-Object -ComObject WScript.Shell
-  $link = $shell.CreateShortcut((Join-Path $desktop 'Ameisenreich.lnk'))
+  # Gibt es schon eine Verknuepfung 'Ameisenreich' fuer ein anderes Spiel (z. B. die Godot-Version), bleibt sie unberuehrt
+  $linkPfad = Join-Path $desktop 'Ameisenreich.lnk'
+  if ((Test-Path $linkPfad) -and ($shell.CreateShortcut($linkPfad).TargetPath -ne $exe)) { $linkPfad = Join-Path $desktop 'Ameisenreich (Zuschauen).lnk' }
+  $link = $shell.CreateShortcut($linkPfad)
   $link.TargetPath = $exe
   $link.WorkingDirectory = $ziel
   $link.Save()

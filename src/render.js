@@ -81,7 +81,8 @@ function inMound(x, y) {
 // Farbe des gewachsenen Bodens an einer Stelle (ohne Muster) – auch für die Gänge (dunkle Rückwand)
 function soilColor(x, y, i, g) {
   // verzahnte Schichtgrenze: jede Zelle schaut 0–3 Zellen versetzt nach ihrer Schicht
-  const L = LAYER_COLORS[layerOf(x, Math.max(0, y + Math.round(world.fleck[i] * 3 + (g - 0.5) * 2.2)))];
+  // Lebensraum (Wald, Wiese, Wüste, Regenwald) bestimmt die Farben; an der Grenze franst er aus
+  const L = schichtenAn(x, world.fleck[i] + (g - 0.5))[layerOf(x, Math.max(0, y + Math.round(world.fleck[i] * 3 + (g - 0.5) * 2.2)))];
   const f = world.fleck[i];
   // feine Streifen in der Schicht (leicht gewellt)
   const st = Math.sin((y + f * 9) * 0.55 + x * 0.004);
@@ -159,10 +160,9 @@ function cellColor(x, y) {
 
   let col;
   if (cell === LOOSE && world.huegel[x] === 1) {
-    // Erdhügel (z. B. Feuerameise): rotbraune Erdkrümel, ein paar helle und dunkle Bröckchen
-    const ERDE = [[150, 98, 64], [158, 104, 68], [146, 94, 60], [162, 108, 72], [154, 100, 66], [142, 90, 58]];
-    const c = g < 0.06 ? [112, 70, 44] : g > 0.95 ? [190, 140, 98] : ERDE[Math.floor(g * 97) % 6];
-    col = c;
+    // Erdhügel (z. B. Feuerameise): Krümel in den Farben des Lebensraums, ein paar helle und dunkle Bröckchen
+    const ERDE = biomAn(x).huegel || LEBENSRAEUME.wiese.huegel, e = ERDE[Math.floor(g * 97) % 6];
+    col = g < 0.06 ? [e[0] * 0.74, e[1] * 0.7, e[2] * 0.68] : g > 0.95 ? [e[0] * 1.2, e[1] * 1.3, e[2] * 1.45] : e;
   } else if (cell === LOOSE) {
     // Waldameisen-Hügel aus Kiefernnadeln und Zweigen: braune Stricheln in verschiedenen Tönen
     const t = ((x * 3 + y * 5) ^ (x * y)) & 7, n = (g - 0.5) * 16;
@@ -191,6 +191,7 @@ function cellColor(x, y) {
     else if (t === 8) col = [sc[0] * 0.97 + 4, sc[1] * 0.88, sc[2] * 0.82];             // Lehmlinse
     else if (t === 9) col = g < 0.5 ? [52, 40, 34] : [70, 54, 44];                      // Holzkohle
     else if (t === 10) col = [sc[0] * 0.5 + 108, sc[1] * 0.5 + 104, sc[2] * 0.5 + 96];               // Pilzfäden
+    else if (t === 11 && biomAn(x) === LEBENSRAEUME.wueste) col = [sc[0] * 1.05, sc[1] * 1.04, sc[2] * 1.02];   // Wüste: kein Laub, nur loser Sand
     else if (t === 11) {                                                                  // Laub und Nadeln
       const LAUB = [[96, 62, 36], [138, 84, 40], [170, 104, 44], [120, 92, 52], [78, 54, 34], [186, 132, 60], [104, 78, 44]];
       col = LAUB[(hash2(x >> 1, y, 11) * 7) | 0];
@@ -278,7 +279,7 @@ const itemScale = it => {
   if (it.kind === 'larva') return k * (0.7 + 0.4 * Math.min(1, it.fed / LARVA_FEEDS));
   if (it.kind === 'cocoon') return k;
   // Futter größer zeichnen, damit der Vorrat gut zu sehen ist
-  return it.kind === 'leaf' || it.kind === 'petal' || it.kind === 'seed' || it.kind === 'meat' ? 1.6 : 1;
+  return it.kind === 'leaf' || it.kind === 'petal' || it.kind === 'seed' || it.kind === 'meat' || it.kind === 'honig' ? 1.6 : 1;
 };
 
 // Eigenes Bild zeichnen: verkleinert mit Glättung (sieht bei großen Zeichnungen besser aus),
@@ -462,8 +463,15 @@ function render(screenCtx, cw, ch, cam) {
   sceneCtx.drawImage(terrain, 0, 0);
   drawSources(sceneCtx);
   if (typeof lebenZeichnen === 'function') lebenZeichnen(sceneCtx);   // Regenwürmer, Engerlinge, Staub (leben.js)
+  if (typeof wetterBildSchritt === 'function') {
+    wetterBildSchritt();
+    wasserZeichnen(sceneCtx);    // Wasser in den Gängen (wasser.js)
+    wetterBoden(sceneCtx);       // nasse Erde, Schneedecke (wetter.js)
+    tiereVorne(sceneCtx);        // Blattläuse, Marienkäfer, Vögel, Blätter (tiere.js)
+  }
   applyLight(sceneCtx, W, H);
   drawSkyBackground(offCtx, performance.now());
+  if (typeof wetterHimmel === 'function') wetterHimmel(offCtx);   // Regenwolken-Decke
   offCtx.drawImage(scene, 0, 0);
 
   screenCtx.fillStyle = '#140d08';
@@ -480,6 +488,7 @@ function render(screenCtx, cw, ch, cam) {
     spriteTint = light[3] <= 0.005 ? null : light;
     drawAnts(screenCtx, cam, cw, ch);
     spriteTint = null;
+    renderVorne(screenCtx, cw, ch, cam);
     return;
   }
   if (antLayer.width !== cw || antLayer.height !== ch) { antLayer.width = cw; antLayer.height = ch; }
@@ -487,6 +496,14 @@ function render(screenCtx, cw, ch, cam) {
   drawAnts(antCtx, cam, cw, ch);
   applyLight(antCtx, cw, ch);
   screenCtx.drawImage(antLayer, 0, 0);
+  renderVorne(screenCtx, cw, ch, cam);
+}
+
+// Über allem: Regen, Schnee, Blitze, Glühwürmchen
+function renderVorne(g, cw, ch, cam) {
+  if (typeof wetterVorne !== 'function') return;
+  gluehZeichnen(g, cw, ch, cam);
+  wetterVorne(g, cw, ch, cam);
 }
 
 // Gibt es eigene Ameisen- oder Pflanzenbilder?

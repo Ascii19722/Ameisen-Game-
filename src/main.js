@@ -30,14 +30,19 @@ function clampCam() {
   cam.x = hw * 2 >= W ? W / 2 : Math.max(hw, Math.min(W - hw, cam.x));
   cam.y = hh * 2 >= H ? H / 2 : Math.max(hh, Math.min(H - hh, cam.y));
 }
+let blickKolonie = 0;   // Taste K: zur nächsten Kolonie (nächster Lebensraum) springen
+function naechsteKolonie() {
+  if (!kolonien.length) return;
+  blickKolonie = (blickKolonie + 1) % kolonien.length;
+  cam.x = kolonien[blickKolonie].nest.entranceX;
+  clampCam();
+}
 function resetCam() {
   cam.zoom = canvas.width / 320;           // Start: Ausschnitt wie früher, Eingang und Nest im Blick
   cam.x = world.entranceX;
-  if (kolonien.length > 1) {               // mehrere Kolonien: alle Eingänge im Blick
-    const xs = kolonien.map(k => k.nest.entranceX);
-    const a = Math.min(...xs), b = Math.max(...xs);
-    cam.x = (a + b) / 2;
-    cam.zoom = canvas.width / (b - a + 140);
+  if (kolonien.length > 1) {               // mehrere Kolonien: Blick auf die Kolonie, die gerade gewählt ist
+    cam.x = kolonien[blickKolonie % kolonien.length].nest.entranceX;
+    cam.zoom = canvas.width / 420;
   }
   cam.y = SURFACE_Y + 30;
   clampCam();
@@ -78,6 +83,7 @@ window.addEventListener('keydown', e => {
   if (e.key === '+' || e.key === '=') zoomAt(1.25, canvas.width / 2, canvas.height / 2);
   if (e.key === '-') zoomAt(0.8, canvas.width / 2, canvas.height / 2);
   if (e.key === '0') resetCam();
+  if (e.key === 'k' || e.key === 'K') naechsteKolonie();
   if (e.key === 'n' || e.key === 'N') askNewColony();
   if (e.key === 'i' || e.key === 'I') perf.show = !perf.show;
   keys.add(e.key.toLowerCase());
@@ -103,6 +109,11 @@ function step(dt) {
   });
   updateSky(dt);
   if (typeof lebenSchritt === 'function') lebenSchritt(dt);   // Bodentiere (leben.js)
+  if (typeof wetterSchritt === 'function') {
+    wetterSchritt(dt);   // Wetter und Jahreszeit (wetter.js)
+    wasserSchritt(dt);   // Regenwasser im Nest (wasser.js)
+    tiereSchritt(dt);    // Blattläuse, Marienkäfer, Vögel … (tiere.js)
+  }
 }
 
 function roundRect(x, y, w, h, r) {
@@ -115,60 +126,7 @@ function roundRect(x, y, w, h, r) {
   ctx.closePath();
 }
 
-// Anzeige oben links im Stil des Vorbilds: helle Karte mit Kolonie-Werten und Nest-Balken
-function drawHud() {
-  const u = canvas.height / 1080;   // Maßstab: bei Full-HD 1
-  const x = Math.round(24 * u), y = Math.round(24 * u);
-  const big = `${alleZaehlen(() => ants.length)} AMEISEN · ${alleZaehlen(broodCount)} BRUT · ${alleZaehlen(foodCount)} FUTTER`;
-  ctx.font = `700 ${Math.round(26 * u)}px system-ui, sans-serif`;
-  // Kleine Zeile: jede Kolonie mit ihrer Art und Größe
-  const teile = [];
-  let angriff = false;
-  fuerJedeKolonie(() => {
-    teile.push(`${ants.length} ${(ARTEN[colony.art] ? ARTEN[colony.art].kurz || ARTEN[colony.art].name : colony.art).toUpperCase()}`);
-    if (enemies.length) angriff = true;
-  });
-  const small = `${teile.join(' · ')}${angriff ? ' · ANGRIFF!' : ''}`;
-  const real = perf.realSpeed < speed * 0.9 ? ` (schafft ${Math.max(1, Math.round(perf.realSpeed))}×)` : '';
-  const clock = `Tag ${sky.day} · ${clockText()}${paused ? ' · Pause' : ''}${speed > 1 ? ' · ' + speed + '×' + real : ''}`;
-  const bigW = ctx.measureText(big).width;
-  ctx.font = `600 ${Math.round(15 * u)}px system-ui, sans-serif`;
-  const smallW = ctx.measureText(small + '    ' + clock).width;
-  const w = Math.max(bigW, smallW) + 40 * u, h = 92 * u;
-
-  ctx.fillStyle = 'rgba(240, 233, 220, 0.94)';
-  roundRect(x, y, w, h, 10 * u);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(120, 100, 80, 0.35)';
-  ctx.lineWidth = 2 * u;
-  ctx.stroke();
-
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#7a6a5a';
-  ctx.font = `600 ${Math.round(15 * u)}px system-ui, sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.fillText(small, x + 20 * u, y + 28 * u);
-  ctx.textAlign = 'right';
-  ctx.fillText(clock, x + w - 20 * u, y + 28 * u);
-
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#3e3128';
-  ctx.font = `700 ${Math.round(26 * u)}px system-ui, sans-serif`;
-  ctx.fillText(big, x + 20 * u, y + 62 * u);
-
-  // Nest-Balken
-  const bx = x + 20 * u, by = y + 74 * u, bw = w - 40 * u, bh = 4 * u;
-  ctx.fillStyle = 'rgba(120, 100, 80, 0.25)';
-  ctx.fillRect(bx, by, bw, bh);
-  ctx.fillStyle = '#b5704a';
-  ctx.fillRect(bx, by, bw * alleZaehlen(nestPercent) / Math.max(1, kolonien.length) / 100, bh);
-
-  // Tastenhilfe klein unten links
-  ctx.font = `${Math.round(13 * u)}px system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(60, 45, 35, 0.6)';
-  ctx.fillText('Mausrad/+−: Zoom · Ziehen/Pfeile/WASD: verschieben · 0: zurück · N: neue Welt · Leertaste: Pause · 1–5: Tempo · F: Vollbild · M: Ton · I: Leistung · H: Hinlegen',
-    16 * u, canvas.height - 14 * u);
-}
+// Anzeige oben links: ist jetzt HTML (Karte #hud), gefüllt von src/menue.js – nicht mehr pro Bild gezeichnet.
 
 // Leistungsanzeige (Taste I): Bilder pro Sekunde und wie lange Rechnen und Zeichnen dauern
 const perf = { show: false, fps: 60, sim: 0, draw: 0, realSpeed: 1 };
@@ -178,11 +136,13 @@ function drawPerf() {
   ctx.font = `600 ${Math.round(15 * u)}px system-ui, sans-serif`;
   const w = ctx.measureText(text).width + 24 * u;
   ctx.fillStyle = 'rgba(240, 233, 220, 0.94)';
-  roundRect(canvas.width - w - 24 * u, canvas.height - 56 * u, w, 30 * u, 8 * u);
+  // unter der Anzeige oben links (perf.y setzt src/menue.js, in Bildschirm-Pixeln)
+  const px = 20 * pxScale, py = perf.y || canvas.height - 56 * u;
+  roundRect(px, py, w, 30 * u, 8 * u);
   ctx.fill();
   ctx.fillStyle = '#3e3128';
   ctx.textAlign = 'left';
-  ctx.fillText(text, canvas.width - w - 12 * u, canvas.height - 36 * u);
+  ctx.fillText(text, px + 12 * u, py + 20 * u);
 }
 
 const SIM_BUDGET = 10;   // ms Rechenzeit pro Bild (bei 60 Bildern/s bleiben ~6 ms fürs Zeichnen)
@@ -210,7 +170,6 @@ function frame(now) {
   const t1 = performance.now();
   moveCam(dt);
   render(ctx, canvas.width, canvas.height, cam);
-  drawHud();
   if (typeof drawHinlegen === 'function') drawHinlegen(dt);
   if (perf.show) drawPerf();
   updateTempoButtons();
@@ -222,7 +181,12 @@ function frame(now) {
 
 // Neue Kolonie nur nach Rückfrage – das alte Nest ist danach weg
 function askNewColony() {
-  if (!confirm('Neue Welt starten? Die jetzigen Nester gehen dabei verloren.')) return;
+  // schönes Fenster aus src/menue.js; falls es fehlt, die einfache Browser-Frage
+  if (typeof frageNeueWelt === 'function') return frageNeueWelt(neueWeltJetzt);
+  if (confirm('Neue Welt starten? Die jetzigen Nester gehen dabei verloren.')) neueWeltJetzt();
+}
+function neueWeltJetzt() {
+  if (typeof wasserLeeren === 'function') { wasserLeeren(); tiereLeeren(); }
   newColony();
   resetCam();
 }
@@ -262,6 +226,8 @@ document.getElementById('neu').addEventListener('click', e => { e.currentTarget.
 // Start: gespeicherte Kolonie laden, sonst eine neue gründen
 generateSky();
 if (!loadGame()) newColony();
+sky.forest = makeForest();   // Hintergrund passend zu den Lebensräumen
+blickKolonie = Math.max(0, kolonien.findIndex(k => k.art === 'waldameise'));
 resetCam();
 setInterval(saveGame, 20000);
 window.addEventListener('beforeunload', saveGame);

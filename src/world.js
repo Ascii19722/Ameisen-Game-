@@ -2,7 +2,7 @@
 
 // Die Welt ist ein Raster aus Zellen. Eine Zelle = ein Pixel der Pixel-Art.
 // Die Kamera zeigt davon einen Ausschnitt; man kann hinein- und herauszoomen.
-const W = 800;          // breit genug für zwei Kolonien nebeneinander (siehe kolonien.js)
+const W = 1600;         // vier Lebensräume mit je einer Kolonie nebeneinander (siehe kolonien.js)
 const H = 420;
 const N = W * H;
 

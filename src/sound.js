@@ -230,7 +230,10 @@ function updateSound() {
   // Dauer-Ebenen weich nachregeln
   fadeTo(sound.layers.wind, 0.10 + 0.22 * skyPart, 1.5);
   fadeTo(sound.layers.pad, 0.035 + 0.02 * night, 2);
-  fadeTo(sound.layers.crickets, night * (0.012 + 0.03 * skyPart), 2);
+  // Wetter (wetter.js): bei Regen keine Vögel und Grillen, im Winter keine Grillen
+  const regen = typeof regenImBild === 'function' ? regenImBild() : 0;
+  const winter = typeof winterGrad === 'function' ? winterGrad() : 0;
+  fadeTo(sound.layers.crickets, night * (0.012 + 0.03 * skyPart) * (1 - regen) * (1 - winter), 2);
 
   // Ameisen im Bild zählen: laufend, grabend, kämpfend (mit mittlerer Position für links/rechts)
   let walk = 0, dig = 0, fight = 0, wx = 0, dx = 0, fx = 0;
@@ -274,7 +277,7 @@ function updateSound() {
   // Vögel am Tag (seltener in der Dämmerung, kaum unter der Erde)
   sound.next.bird -= dt;
   if (sound.next.bird <= 0) {
-    if (night < 0.6 && Math.random() < (1 - night) * (0.25 + 0.75 * skyPart)) bird(0.03 + 0.05 * skyPart, Math.random() * 1.6 - 0.8);
+    if (night < 0.6 && Math.random() < (1 - night) * (0.25 + 0.75 * skyPart) * (1 - regen) * (1 - winter * 0.6)) bird(0.03 + 0.05 * skyPart, Math.random() * 1.6 - 0.8);
     sound.next.bird = 1.5 + Math.random() * 6;
   }
   // Ganz selten ein weicher Glockenton

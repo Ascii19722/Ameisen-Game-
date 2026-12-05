@@ -373,6 +373,7 @@ function drawAntsEiner(g, cam, cw, ch) {
   g.imageSmoothingEnabled = false;
   drawPlants(g, cam, cw, ch, now);
   drawItems(g, cam, cw, ch, now);
+  if (typeof drawHonigtoepfe === 'function') drawHonigtoepfe(g, cam, cw, ch, now);
   for (const e of enemies) if (e.type === 'spider') drawSpider(g, e, cam, cw, ch, now);
   for (const a of ants) drawAnt(g, a, cam, cw, ch, now);
   for (const e of enemies) if (e.type === 'raider') drawAnt(g, e, cam, cw, ch, now);

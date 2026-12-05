@@ -106,6 +106,7 @@ function step(dt) {
     updateAnts(dt);
     updateColony(dt);
     updateEnemies(dt);
+    if (typeof honigSchritt === 'function') honigSchritt(dt);
   });
   updateSky(dt);
   if (typeof lebenSchritt === 'function') lebenSchritt(dt);   // Bodentiere (leben.js)

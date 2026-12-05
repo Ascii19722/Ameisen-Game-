@@ -49,7 +49,7 @@ function kolonieSpeichern() {
       food: food.map(itemData), brood: colony.brood.map(itemData), sources: colony.sources,
       waste: colony.waste.map(itemData), dumpX: colony.dumpX, preyTimer: colony.preyTimer,
       prey: colony.prey.map(p => ({ x: p.x, y: p.y, kind: p.kind, need: p.need, portions: p.portions })),
-      art: colony.art, queenFood: colony.queenFood, eatTimer: colony.eatTimer, layTimer: colony.layTimer,
+      art: colony.art, honig: (colony.honig || []).map(t => ({ x: t.x, y: t.y, fill: t.fill })), queenFood: colony.queenFood, eatTimer: colony.eatTimer, layTimer: colony.layTimer,
     },
   };
 }
@@ -102,6 +102,7 @@ function kolonieLaden(d) {
   colony.prey = (c.prey || []).map(p => ({ ...p, carriers: [], moving: false, wait: 0 }));
   colony.jobs = {};
   colony.art = c.art || 'waldameise';
+  colony.honig = (c.honig || []).map(t => ({ ...t, ph: Math.random() * 6.28 }));
   colony.dumpX = c.dumpX || world.entranceX + 70;
   colony.preyTimer = c.preyTimer || 60;
   // Lose Dinge fallen auf den Boden
@@ -162,7 +163,7 @@ function kolonieVerschieben(d, dx) {
   n.xMax = (n.xMax ?? (d.altW || W) - 3) + dx;
   for (const a of d.ants) a.x += dx;
   const c = d.colony;
-  for (const list of [c.food, c.brood, c.waste || [], c.sources || [], c.prey || []]) for (const it of list) it.x += dx;
+  for (const list of [c.food, c.brood, c.waste || [], c.sources || [], c.prey || [], c.honig || []]) for (const it of list) it.x += dx;
   if (c.dumpX) c.dumpX += dx;
 }
 

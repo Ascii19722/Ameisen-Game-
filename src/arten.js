@@ -64,6 +64,7 @@ const ARTEN = {
     name: 'Honigameise',
     kurz: 'Honigameisen',
     woerter: ['honigameise', 'honig', 'honeypot', 'honey', 'myrmecocystus'],
+    honigtoepfe: true,   // Speicher-Ameisen hängen an der Kammerdecke (honigtoepfe.js)
     groesse: 0.95,
     huegel: 'erde',
     farben: { front: [196, 138, 70], frontShine: [232, 186, 118], body: [214, 150, 40], shine: [250, 214, 120], leg: [150, 100, 52], far: [186, 140, 90] },
@@ -71,7 +72,7 @@ const ARTEN = {
     lebensraum: 'wueste',
     // Nest wie in echt: kein Hügel, nur ein Sandring; ein langer, fast senkrechter Schacht geht sehr tief.
     // Kurze Seitengänge führen zu kleinen Kammern wie Etagen. Ganz unten (kühl) hängen die Honigtöpfe.
-    nest: { queenDepth: [95, 110], room: [26, 12], royalRoom: [36, 17], chamberGap: 30, ast: [14, 32], astTief: 0,
+    nest: { queenDepth: [95, 110], room: [28, 15], royalRoom: [36, 18], chamberGap: 30, ast: [14, 32], astTief: 0,
       astDichte: 1.3, kammerChance: 0.95, tiefgang: 300, wiggle: 0.2, down: 0.06, gang: 0.85, huegel: 1 / 14, groesse: 0.8 },
     // Bilder aus „Ameisen: Honigtopfameise“ + „Ameisenspiel Sprites“, Ordner bilder/Honigameise
     bild: {
